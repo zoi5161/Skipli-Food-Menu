@@ -1,5 +1,5 @@
 // Kiểu dữ liệu gọn gửi xuống trình duyệt (chỉ những trường giao diện cần).
-import type { DietaryTagValue, Variant } from "./format";
+import type { DietaryTagValue, OptionGroupValue, Variant } from "./format";
 
 export type MenuCategory = {
   id: string;
@@ -25,6 +25,7 @@ export type MenuItemRow = {
   dietaryTags: DietaryTagValue[];
   extraIds: string[];
   allergenIds: string[];
+  optionGroups: OptionGroupValue[];
 };
 
 export type MenuExtra = { id: string; name: string; priceCents: number };

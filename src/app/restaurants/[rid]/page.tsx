@@ -55,6 +55,9 @@ async function Overview() {
           <a href={`/api/menus/${restaurant.menuCode}`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-brand">
             View menu data
           </a>
+          <a href={`/api/menus/${restaurant.menuCode}?format=woflow`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-brand">
+            Woflow format
+          </a>
         </div>
         <p className="mt-2 text-sm text-neutral-600">
           {items === 0 ? "Upload the menu first, then paste this ID into the restaurant in Skipli Now." : "Paste this ID into the restaurant in Skipli Now. It stays the same when you edit the menu, so you only paste it once."}

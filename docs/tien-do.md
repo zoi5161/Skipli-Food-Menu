@@ -116,3 +116,9 @@
 - Màn hình duyệt menu so sánh với menu đang có: mỗi món ghi **New**, **Price changed $4.50 → $4.75** hoặc **No change**; có nút "Show changes only" để chỉ xem chỗ thay đổi. Khi thay cả menu, hiện danh sách món sẽ bị xóa.
 - Nhắc kiểm tra món **thiếu giá** hoặc **giá $0** (tô vàng, đếm ở đầu màn hình), không chặn việc lưu.
 - Nút **"Suggest tags with AI"** ở tab Items: AI đọc tên và mô tả món, gợi ý nhãn (Vegetarian, Vegan, Spicy…) và chất gây dị ứng (Gluten, Dairy, Shellfish…). Nhân viên bỏ tick gợi ý sai rồi bấm Apply; nhãn món đã có được giữ nguyên.
+
+## Nhóm tùy chọn cho món, chuyển qua lại với Woflow (28-11-2026)
+
+- Món có thêm **nhóm tùy chọn** (Woflow gọi là "modifier"): ví dụ "Choose a protein" (chọn 1: chicken, tofu, beef +$2), "Add toppings" (chọn tối đa 3, mỗi topping +$0.75). Sửa ngay trong hộp thoại món; khách thấy trong chi tiết món. Lịch sử menu, thay cả menu và khôi phục đều giữ nhóm tùy chọn.
+- AI đọc menu PDF / ảnh giờ đọc được cả nhóm tùy chọn in trên menu (thử thật: đọc đúng protein, topping, nóng/đá kèm giá cộng thêm).
+- **Xuất menu đúng định dạng Woflow** theo mã menu (`/api/menus/<mã>?format=woflow`): cùng cấu trúc file JSON Woflow mà Skipli Now đang đọc (danh mục, món, Size Choice, nhóm tùy chọn, giờ phục vụ). Nút **Upload menu** nhận cả file JSON Woflow: thử với file Woflow thật leader gửi, đọc đúng 82 món, 64 món có cỡ, 118 nhóm tùy chọn.

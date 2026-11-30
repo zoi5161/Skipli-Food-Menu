@@ -34,8 +34,8 @@ describe("toCents / parseMenuJson", () => {
       {
         name: "Phở",
         items: [
-          { name: "Phở Tái", description: "Rare steak, rice noodles, beef broth", priceCents: null, variants: [{ name: "Regular", priceCents: 1350 }, { name: "Large", priceCents: 1550 }] },
-          { name: "Gỏi Cuốn", description: null, priceCents: 650, variants: [] },
+          { name: "Phở Tái", description: "Rare steak, rice noodles, beef broth", priceCents: null, variants: [{ name: "Regular", priceCents: 1350 }, { name: "Large", priceCents: 1550 }], optionGroups: [] },
+          { name: "Gỏi Cuốn", description: null, priceCents: 650, variants: [], optionGroups: [] },
         ],
       },
     ]);

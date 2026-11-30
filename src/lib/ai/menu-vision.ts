@@ -14,7 +14,8 @@
 import "server-only";
 
 export type ReadMenuVariant = { name: string; priceCents: number };
-export type ReadMenuItem = { name: string; description: string | null; priceCents: number | null; variants: ReadMenuVariant[] };
+export type ReadOptionGroup = { name: string; minSelect: number; maxSelect: number; choices: { name: string; priceCents: number }[] };
+export type ReadMenuItem = { name: string; description: string | null; priceCents: number | null; variants: ReadMenuVariant[]; optionGroups: ReadOptionGroup[] };
 export type ReadMenuCategory = { name: string; items: ReadMenuItem[] };
 export type ReadMenuResult = { categories: ReadMenuCategory[]; engine: "gemini" | "groq" };
 
@@ -40,12 +41,13 @@ const GEMINI_INLINE_MAX_BASE64 = 14_000_000;
 
 export const MENU_PROMPT = [
   "This is a restaurant menu or price board (a photo, or a PDF with one or more pages). Copy EVERY dish you can read, on every page, into JSON, nothing else:",
-  '{"categories":[{"name":"Pizza","items":[{"name":"Margherita","description":"Tomato, mozzarella, basil","price":12.5,"variants":[]}]}]}',
+  '{"categories":[{"name":"Pizza","items":[{"name":"Margherita","description":"Tomato, mozzarella, basil","price":12.5,"variants":[],"options":[{"name":"Extra toppings","min":0,"max":3,"choices":[{"name":"Mushrooms","price":1.5},{"name":"Olives","price":1}]}]}]}]}',
   "Rules:",
   "- Category and dish names exactly as printed, in the menu's own language. No categories on the menu: one category named \"Menu\".",
   "- description only when the menu prints one, else null.",
   "- price is a number in the menu's currency (12.5 for $12.50), or null when no price is printed.",
   '- A dish with several sizes or prices: price null and variants like [{"name":"Small","price":10},{"name":"Large","price":14}].',
+  '- options: choices the guest makes for a dish, as printed (e.g. "Choice of protein: chicken, beef, shrimp +$2", "Add toppings $1 each: boba, jelly", "Hot or iced"). price = the EXTRA charge (0 when included). min = how many the guest must pick (0 when optional), max = how many they may pick. When a section says the choices apply to all its dishes, repeat them on each dish. No choices printed: "options":[].',
   "- Text too blurry to read with certainty: leave that dish out. Never guess or invent dishes, prices or descriptions.",
   "- Reply with the JSON only: no explanation, no ```.",
 ].join("\n");
@@ -188,10 +190,37 @@ export function parseMenuJson(text: string, maxItems = MAX_ITEMS): ReadMenuCateg
       const variants = (Array.isArray(o.variants) ? o.variants : [])
         .map((v) => ({ name: str((v as Record<string, unknown>).name, 60), priceCents: toCents((v as Record<string, unknown>).price) }))
         .filter((v): v is ReadMenuVariant => !!v.name && v.priceCents !== null);
-      items.push({ name, description: str(o.description, 500) || null, priceCents: variants.length ? null : toCents(o.price), variants });
+      items.push({ name, description: str(o.description, 500) || null, priceCents: variants.length ? null : toCents(o.price), variants, optionGroups: parseOptions(o.options) });
       count++;
     }
     if (items.length) out.push({ name: str((c as Record<string, unknown>).name, 60) || "Menu", items });
+  }
+  return out;
+}
+
+/** Nhóm tùy chọn AI đọc được → nhóm hợp lệ (tên khác nhau, min ≤ max ≤ số lựa chọn), tối đa 10 nhóm × 30 lựa chọn. */
+export function parseOptions(raw: unknown): ReadOptionGroup[] {
+  const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+  const int = (v: unknown, d: number) => {
+    const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
+    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : d;
+  };
+  const out: ReadOptionGroup[] = [];
+  for (const g of Array.isArray(raw) ? raw : []) {
+    const o = g as Record<string, unknown>;
+    const name = str(o.name, 60);
+    const seen = new Set<string>();
+    const choices = (Array.isArray(o.choices) ? o.choices : []).flatMap((c) => {
+      const x = (typeof c === "string" ? { name: c } : c) as Record<string, unknown>;
+      const n = str(x.name, 80);
+      if (!n || seen.has(n.toLowerCase())) return [];
+      seen.add(n.toLowerCase());
+      return [{ name: n, priceCents: toCents(x.price) ?? 0 }];
+    }).slice(0, 30);
+    if (!name || !choices.length || out.some((x) => x.name.toLowerCase() === name.toLowerCase())) continue;
+    const maxSelect = Math.min(Math.max(1, int(o.max, 1)), choices.length);
+    out.push({ name, minSelect: Math.min(int(o.min, 0), maxSelect), maxSelect, choices });
+    if (out.length >= 10) break;
   }
   return out;
 }

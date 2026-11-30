@@ -155,6 +155,31 @@ export const DIETARY_LABEL: Record<DietaryTagValue, string> = {
 export type Variant = { name: string; priceCents: number };
 export const MAX_VARIANTS = 6;
 
+// ── Nhóm tùy chọn (Woflow: "modifier") ──────────────────
+
+export type OptionChoiceValue = { name: string; priceCents: number }; // giá cộng thêm
+export type OptionGroupValue = { name: string; minSelect: number; maxSelect: number; choices: OptionChoiceValue[] };
+export const MAX_OPTION_GROUPS = 10;
+export const MAX_OPTION_CHOICES = 30;
+
+/** "Choose 1", "Choose up to 3", "Choose 2 to 4", "Optional". */
+export function selectionLabel(min: number, max: number): string {
+  if (min <= 0) return max <= 1 ? "Optional · choose 1" : `Optional · up to ${max}`;
+  if (min === max) return `Choose ${min}`;
+  return `Choose ${min} to ${max}`;
+}
+
+/** Lỗi của một nhóm tùy chọn (dùng ở cả màn hình sửa món lẫn máy chủ), hoặc null. */
+export function optionGroupProblem(g: OptionGroupValue): string | null {
+  if (!g.name.trim()) return "Each option group needs a name";
+  if (g.choices.length === 0) return `Add at least one choice to “${g.name}”`;
+  if (g.choices.some((c) => !c.name.trim())) return `Every choice in “${g.name}” needs a name`;
+  if (new Set(g.choices.map((c) => c.name.trim().toLowerCase())).size !== g.choices.length) return `Choices in “${g.name}” need different names`;
+  if (g.minSelect < 0 || g.maxSelect < 1 || g.minSelect > g.maxSelect) return `“${g.name}”: the minimum can't be more than the maximum`;
+  if (g.maxSelect > g.choices.length) return `“${g.name}”: guests can't pick more than ${g.choices.length}`;
+  return null;
+}
+
 /**
  * Cách hiện giá của một món:
  * - một giá: "$12.00"

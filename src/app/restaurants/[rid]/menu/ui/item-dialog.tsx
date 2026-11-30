@@ -7,6 +7,7 @@ import { DIETARY_LABEL, DIETARY_TAGS, MAX_VARIANTS, allergenCode, centsToInput, 
 import type { MenuData, MenuItemRow } from "@/lib/menu/types";
 import { uploadImage } from "../../media-actions";
 import { deleteItem, saveItem } from "../actions";
+import { OptionGroupsEditor, draftGroupsValue, toDraftGroups } from "./option-groups-editor";
 import { useSave } from "./shared";
 
 /** Thêm hoặc sửa một món: tên, mô tả, giá, danh mục, nhãn chế độ ăn, dị ứng, extra. */
@@ -42,6 +43,8 @@ export function ItemDialog({
   const [tags, setTags] = useState<DietaryTagValue[]>(item?.dietaryTags ?? []);
   const [allergenIds, setAllergenIds] = useState<string[]>(item?.allergenIds ?? []);
   const [extraIds, setExtraIds] = useState<string[]>(item?.extraIds ?? []);
+  const [groups, setGroups] = useState(() => toDraftGroups(item?.optionGroups ?? []));
+  const options = draftGroupsValue(groups);
   const [isVisible, setIsVisible] = useState(item?.isVisible ?? true);
   const [isSoldOut, setIsSoldOut] = useState(item?.isSoldOut ?? false);
   const [isFeatured, setIsFeatured] = useState(item?.isFeatured ?? false);
@@ -58,7 +61,21 @@ export function ItemDialog({
   function submit() {
     run(
       () =>
-        saveItem({ id: item?.id, categoryId, name, description, price: hasSizes ? null : price, variants: sizes, dietaryTags: tags, allergenIds, extraIds, isVisible, isSoldOut, isFeatured }),
+        saveItem({
+          id: item?.id,
+          categoryId,
+          name,
+          description,
+          price: hasSizes ? null : price,
+          variants: sizes,
+          dietaryTags: tags,
+          allergenIds,
+          extraIds,
+          isVisible,
+          isSoldOut,
+          isFeatured,
+          optionGroups: options.value,
+        }),
       item ? "Item saved" : "Item added",
       async (r) => {
         if (!r.ok) return;
@@ -96,7 +113,7 @@ export function ItemDialog({
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button onClick={submit} disabled={pending || !name.trim() || !categoryId || (hasSizes ? Boolean(sizeProblem) : !priceCheck.ok)}>
+            <Button onClick={submit} disabled={pending || !name.trim() || !categoryId || Boolean(options.problem) || (hasSizes ? Boolean(sizeProblem) : !priceCheck.ok)}>
               {item ? "Save" : "Add item"}
             </Button>
           </div>
@@ -258,6 +275,11 @@ export function ItemDialog({
             ))}
           </div>
         )}
+      </Field>
+
+      <Field label="Option groups" hint="Choices guests make, like a protein or toppings. Each choice can add to the price.">
+        <OptionGroupsEditor groups={groups} onChange={setGroups} currency={data.restaurant.currency} />
+        {options.problem && groups.length > 0 && <p className="mt-2 text-xs text-red-600">{options.problem}</p>}
       </Field>
 
       <div className="space-y-3 rounded-2xl bg-neutral-50 p-4">

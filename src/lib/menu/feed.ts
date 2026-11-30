@@ -3,6 +3,8 @@ import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/lib/db";
 import { appUrl } from "@/lib/site-url";
 import { loadPublicMenu, restaurantTag } from "./public";
+import type { WoflowMenu } from "./woflow";
+import { toWoflow } from "./woflow-export";
 
 // Dữ liệu menu theo MÃ MENU (dạng 571d...-....) cho hệ thống khác như Skipli Now:
 // GET /api/menus/<mã> trả JSON gồm quán, danh mục, món, giá. Mã giữ nguyên khi sửa menu,
@@ -48,6 +50,7 @@ export type MenuFeed = {
       dietaryTags: string[];
       allergens: string[];
       extras: { name: string; price: number }[];
+      options: { name: string; min: number; max: number; choices: { name: string; price: number }[] }[];
       imageUrl: string | null;
     }[];
   }[];
@@ -87,6 +90,7 @@ export async function getMenuFeed(code: string): Promise<MenuFeed | null> {
       dietaryTags: i.dietaryTags,
       allergens: i.allergenCodes.map((code) => allergenName.get(code) ?? code),
       extras: i.extras.map((e) => ({ name: e.name, price: dollars(e.priceCents)! })),
+      options: i.optionGroups.map((g) => ({ name: g.name, min: g.minSelect, max: g.maxSelect, choices: g.choices.map((c) => ({ name: c.name, price: dollars(c.priceCents)! })) })),
       imageUrl: i.imageUrl,
     })),
   }));
@@ -109,4 +113,18 @@ export async function getMenuFeed(code: string): Promise<MenuFeed | null> {
     itemCount: categories.reduce((n, c) => n + c.items.length, 0),
     generatedAt: new Date().toISOString(),
   };
+}
+
+/** Menu theo mã, đúng định dạng Woflow (cho Skipli Now). Có lưu đệm như getMenuFeed. */
+export async function getWoflowMenu(code: string): Promise<WoflowMenu | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(`menu-code:${code.toLowerCase()}`);
+  if (!isMenuCode(code)) return null;
+  const found = await db.restaurant.findUnique({ where: { menuCode: code.toLowerCase() }, select: { slug: true, menuCode: true } });
+  if (!found) return null;
+  const menu = await loadPublicMenu(found.slug);
+  if (!menu) return null;
+  cacheTag(restaurantTag(menu.restaurant.id));
+  return toWoflow(menu, found.menuCode);
 }

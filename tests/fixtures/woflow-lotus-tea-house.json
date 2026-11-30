@@ -1,0 +1,344 @@
+{
+ "id": "e0d5021f-fed1-424b-b0d0-994ca58559a6",
+ "__typename": "Menu",
+ "sections": [
+  {
+   "id": "6cbe6aca-d965-4019-b508-9d05d11b0be4",
+   "name": "Noodle Soups",
+   "description": null,
+   "items": [
+    {
+     "id": "aa2da8f6-30e3-4845-88d4-8491918078ed",
+     "name": "Lotus House Special Noodle Soup",
+     "price": 1695,
+     "price_unknown": false,
+     "description": "Beef broth, rice noodles, brisket and meatballs",
+     "number": null,
+     "tags": [],
+     "__typename": "Item",
+     "child_modifiers": [
+      {
+       "id": "a33ab0ae-ea9f-4116-843b-ef65dd8a8704",
+       "name": "Size Choice",
+       "description": null,
+       "max_selection": 1,
+       "min_selection": 1,
+       "__typename": "Modifier",
+       "is_size": true,
+       "child_items": [
+        {
+         "id": "391823bd-9948-4396-81ec-d3915800a53f",
+         "name": "Large",
+         "price": 200,
+         "price_unknown": null,
+         "description": null,
+         "number": null,
+         "tags": [],
+         "__typename": "Item",
+         "child_modifiers": [],
+         "field_translations": []
+        },
+        {
+         "id": "fa6c2d36-7721-49e1-af12-0b4859ab75a8",
+         "name": "Regular",
+         "price": 0,
+         "price_unknown": null,
+         "description": null,
+         "number": null,
+         "tags": [],
+         "__typename": "Item",
+         "child_modifiers": [],
+         "field_translations": []
+        }
+       ]
+      },
+      {
+       "id": "7434a103-066e-495a-a0cc-b9009d3c37bc",
+       "name": "Substitute Protein",
+       "description": null,
+       "max_selection": 1,
+       "min_selection": 0,
+       "__typename": "Modifier",
+       "is_size": false,
+       "child_items": [
+        {
+         "id": "71c26027-675e-42bb-934a-0a1462c2fbad",
+         "name": "Chicken",
+         "price": 0,
+         "price_unknown": null,
+         "description": null,
+         "number": null,
+         "tags": [],
+         "__typename": "Item",
+         "child_modifiers": [],
+         "field_translations": []
+        },
+        {
+         "id": "ca7ed18f-cb16-4dcd-b444-77c24571bc24",
+         "name": "Shrimp",
+         "price": 0,
+         "price_unknown": null,
+         "description": null,
+         "number": null,
+         "tags": [],
+         "__typename": "Item",
+         "child_modifiers": [],
+         "field_translations": []
+        },
+        {
+         "id": "fb232859-f7e7-4327-992e-2425d38c4570",
+         "name": "Tofu",
+         "price": 0,
+         "price_unknown": null,
+         "description": null,
+         "number": null,
+         "tags": [],
+         "__typename": "Item",
+         "child_modifiers": [],
+         "field_translations": []
+        }
+       ]
+      }
+     ],
+     "field_translations": []
+    },
+    {
+     "id": "14b2ae01-c534-4ff9-982d-18eeab79e2d7",
+     "name": "Seasonal Soup",
+     "price": null,
+     "price_unknown": true,
+     "description": "Ask your server",
+     "number": null,
+     "tags": [],
+     "__typename": "Item",
+     "child_modifiers": [],
+     "field_translations": []
+    }
+   ],
+   "__typename": "Section",
+   "child_sections": []
+  },
+  {
+   "id": "3f1f080f-510c-49e2-8add-ce8ce13a8233",
+   "name": "Milk Tea",
+   "description": null,
+   "items": [
+    {
+     "id": "ace5a02c-c50a-4386-8695-beb67e604d85",
+     "name": "Taro Milk Tea",
+     "price": 575,
+     "price_unknown": false,
+     "description": null,
+     "number": null,
+     "tags": [],
+     "__typename": "Item",
+     "child_modifiers": [
+      {
+       "id": "69897ebb-b2ba-445f-b795-ddf4c974aab9",
+       "name": "Size Choice",
+       "description": null,
+       "max_selection": 1,
+       "min_selection": 1,
+       "__typename": "Modifier",
+       "is_size": true,
+       "child_items": [
+        {
+         "id": "114f579f-f5f6-4b20-9e12-89f255df879b",
+         "name": "Large",
+         "price": 75,
+         "price_unknown": null,
+         "description": null,
+         "number": null,
+         "tags": [],
+         "__typename": "Item",
+         "child_modifiers": [],
+         "field_translations": []
+        },
+        {
+         "id": "2b5f5507-fd59-459c-ae68-da75f694b5c2",
+         "name": "Small",
+         "price": 0,
+         "price_unknown": null,
+         "description": null,
+         "number": null,
+         "tags": [],
+         "__typename": "Item",
+         "child_modifiers": [],
+         "field_translations": []
+        }
+       ]
+      },
+      {
+       "id": "cc687e45-5495-4f04-aec2-624c65bc20ef",
+       "name": "Topping Addition",
+       "description": null,
+       "max_selection": 3,
+       "min_selection": 0,
+       "__typename": "Modifier",
+       "is_size": false,
+       "child_items": [
+        {
+         "id": "de41aa84-99d7-4dcb-8045-f8baa1d1491c",
+         "name": "Tapioca Pearls",
+         "price": 100,
+         "price_unknown": null,
+         "description": null,
+         "number": null,
+         "tags": [],
+         "__typename": "Item",
+         "child_modifiers": [],
+         "field_translations": []
+        },
+        {
+         "id": "a1a604f0-f8f3-4dd9-be75-76a0cf0716a7",
+         "name": "Grass Jelly",
+         "price": 100,
+         "price_unknown": null,
+         "description": null,
+         "number": null,
+         "tags": [],
+         "__typename": "Item",
+         "child_modifiers": [],
+         "field_translations": []
+        },
+        {
+         "id": "57392b51-9bd4-4cf0-8e78-323500cfaa58",
+         "name": "Egg Pudding",
+         "price": 125,
+         "price_unknown": null,
+         "description": null,
+         "number": null,
+         "tags": [],
+         "__typename": "Item",
+         "child_modifiers": [],
+         "field_translations": []
+        }
+       ]
+      },
+      {
+       "id": "176b5a79-478b-4775-9ea1-acc2bcb79d20",
+       "name": "Preparation Choice",
+       "description": null,
+       "max_selection": 1,
+       "min_selection": 1,
+       "__typename": "Modifier",
+       "is_size": false,
+       "child_items": [
+        {
+         "id": "31d5f663-10b5-4e84-8537-efcd6cfb11f3",
+         "name": "Hot",
+         "price": 0,
+         "price_unknown": null,
+         "description": null,
+         "number": null,
+         "tags": [],
+         "__typename": "Item",
+         "child_modifiers": [],
+         "field_translations": []
+        },
+        {
+         "id": "165c2445-0558-494a-8e4d-2f2cb44e08d4",
+         "name": "Iced",
+         "price": 0,
+         "price_unknown": null,
+         "description": null,
+         "number": null,
+         "tags": [],
+         "__typename": "Item",
+         "child_modifiers": [],
+         "field_translations": []
+        }
+       ]
+      }
+     ],
+     "field_translations": []
+    }
+   ],
+   "__typename": "Section",
+   "child_sections": [
+    {
+     "id": "e20e66cc-3fe8-47d5-82f2-5506e769af8e",
+     "name": "Seasonal",
+     "description": null,
+     "items": [
+      {
+       "id": "eb45c7bb-156a-40ad-aa47-a8bd0d648929",
+       "name": "Pumpkin Spice Milk Tea",
+       "price": 625,
+       "price_unknown": false,
+       "description": null,
+       "number": null,
+       "tags": [],
+       "__typename": "Item",
+       "child_modifiers": [],
+       "field_translations": []
+      }
+     ],
+     "__typename": "Section",
+     "child_sections": []
+    }
+   ]
+  }
+ ],
+ "section_groups": [
+  {
+   "id": "d6c31031-f034-4219-8e73-fe1505cbb23a",
+   "name": "Menu",
+   "availability": {
+    "friday": [
+     {
+      "end_at": 1260,
+      "start_at": 660
+     }
+    ],
+    "monday": [
+     {
+      "end_at": 1260,
+      "start_at": 660
+     }
+    ],
+    "sunday": [
+     {
+      "end_at": 1260,
+      "start_at": 660
+     }
+    ],
+    "tuesday": [
+     {
+      "end_at": 1260,
+      "start_at": 660
+     }
+    ],
+    "saturday": [
+     {
+      "end_at": 1260,
+      "start_at": 660
+     }
+    ],
+    "thursday": [
+     {
+      "end_at": 1260,
+      "start_at": 660
+     }
+    ],
+    "wednesday": [
+     {
+      "end_at": 1260,
+      "start_at": 660
+     }
+    ]
+   },
+   "__typename": "SectionGroup",
+   "sections": [
+    {
+     "id": "6cbe6aca-d965-4019-b508-9d05d11b0be4",
+     "__typename": "Section"
+    },
+    {
+     "id": "3f1f080f-510c-49e2-8add-ce8ce13a8233",
+     "__typename": "Section"
+    }
+   ]
+  }
+ ]
+}

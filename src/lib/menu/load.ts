@@ -2,6 +2,14 @@ import "server-only";
 import { db } from "@/lib/db";
 import type { MenuData } from "./types";
 
+/** Cách đọc nhóm tùy chọn của một món (dùng chung cho trang quản lý, trang khách, lịch sử). */
+export const OPTION_GROUP_SELECT = {
+  name: true,
+  minSelect: true,
+  maxSelect: true,
+  choices: { orderBy: { position: "asc" as const }, select: { name: true, priceCents: true } },
+} as const;
+
 /** Đọc toàn bộ menu của một quán, đã sắp theo thứ tự chủ quán xếp. */
 export async function loadMenu(restaurant: { id: string; name: string; slug: string; currency: string }): Promise<MenuData> {
   const [categories, items, extras, allergens] = await Promise.all([
@@ -13,6 +21,7 @@ export async function loadMenu(restaurant: { id: string; name: string; slug: str
         extras: { select: { extraId: true } },
         allergens: { select: { allergenId: true } },
         variants: { orderBy: { position: "asc" }, select: { name: true, priceCents: true } },
+        optionGroups: { orderBy: { position: "asc" }, select: OPTION_GROUP_SELECT },
       },
     }),
     db.extra.findMany({ where: { restaurantId: restaurant.id }, orderBy: [{ position: "asc" }, { name: "asc" }] }),
@@ -44,6 +53,7 @@ export async function loadMenu(restaurant: { id: string; name: string; slug: str
       dietaryTags: i.dietaryTags,
       extraIds: i.extras.map((e) => e.extraId),
       allergenIds: i.allergens.map((a) => a.allergenId),
+      optionGroups: i.optionGroups,
     })),
     extras: extras.map((e) => ({ id: e.id, name: e.name, priceCents: e.priceCents })),
     allergens: allergens.map((a) => ({ id: a.id, name: a.name })),

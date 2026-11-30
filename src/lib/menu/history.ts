@@ -1,6 +1,8 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
-import { DIETARY_TAGS, type DietaryTagValue } from "./format";
+import { DIETARY_TAGS, type DietaryTagValue, type OptionGroupValue } from "./format";
+import { OPTION_GROUP_SELECT } from "./load";
+import { writeOptionGroups } from "./options";
 
 // Lịch sử menu (tab History). Trước mỗi lần thêm món từ file, thay cả menu hoặc khôi phục,
 // app lưu toàn bộ danh mục + món lúc đó vào MenuSnapshot để có thể quay lại.
@@ -25,6 +27,7 @@ export type DocItem = {
   dietaryTags?: DietaryTagValue[];
   extras?: string[]; // tên món thêm
   allergens?: string[]; // tên chất gây dị ứng
+  optionGroups?: OptionGroupValue[];
 };
 export type DocCategory = {
   name: string;
@@ -52,6 +55,7 @@ export async function readMenuDoc(tx: Tx, restaurantId: string): Promise<MenuDoc
           variants: { orderBy: { position: "asc" }, select: { name: true, priceCents: true } },
           extras: { include: { extra: { select: { name: true } } } },
           allergens: { include: { allergen: { select: { name: true } } } },
+          optionGroups: { orderBy: { position: "asc" }, select: OPTION_GROUP_SELECT },
         },
       },
     },
@@ -77,6 +81,7 @@ export async function readMenuDoc(tx: Tx, restaurantId: string): Promise<MenuDoc
         dietaryTags: i.dietaryTags,
         extras: i.extras.map((e) => e.extra.name),
         allergens: i.allergens.map((a) => a.allergen.name),
+        optionGroups: i.optionGroups,
       })),
     })),
   };
@@ -133,6 +138,7 @@ export function parseMenuDoc(raw: unknown): MenuDoc {
             dietaryTags: Array.isArray(x.dietaryTags) ? x.dietaryTags.filter((t): t is DietaryTagValue => (DIETARY_TAGS as readonly string[]).includes(t as string)) : undefined,
             extras: names(x.extras),
             allergens: names(x.allergens),
+            optionGroups: Array.isArray(x.optionGroups) ? parseGroups(x.optionGroups) : undefined,
           },
         ];
       });
@@ -244,6 +250,7 @@ export async function replaceMenu(tx: Tx, restaurantId: string, doc: MenuDoc) {
         ids.splice(0, ids.length, ...new Set(ids));
         if (ids.length) await tx.menuItemExtra.createMany({ data: ids.map((extraId) => ({ itemId, extraId })) });
       }
+      if (it.optionGroups !== undefined) await writeOptionGroups(tx, itemId, it.optionGroups);
       if (it.allergens !== undefined) {
         await tx.menuItemAllergen.deleteMany({ where: { itemId } });
         const ids: string[] = [];
@@ -257,4 +264,21 @@ export async function replaceMenu(tx: Tx, restaurantId: string, doc: MenuDoc) {
   // Ảnh của món bị xóa vẫn để trong kho: bản lưu lịch sử còn dùng tới khi khôi phục.
   await tx.menuItem.deleteMany({ where: { restaurantId, id: { notIn: [...keptItems] } } });
   await tx.category.deleteMany({ where: { restaurantId, id: { notIn: [...keptCats] } } });
+}
+
+function parseGroups(raw: unknown[]): OptionGroupValue[] {
+  return raw.flatMap((g) => {
+    const o = g as Record<string, unknown>;
+    const name = typeof o.name === "string" ? o.name.trim().slice(0, 60) : "";
+    const choices = (Array.isArray(o.choices) ? o.choices : []).flatMap((c) => {
+      const x = c as Record<string, unknown>;
+      const n = typeof x.name === "string" ? x.name.trim().slice(0, 80) : "";
+      const p = typeof x.priceCents === "number" && Number.isInteger(x.priceCents) && x.priceCents >= 0 ? x.priceCents : 0;
+      return n ? [{ name: n, priceCents: p }] : [];
+    });
+    const int = (v: unknown, d: number) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : d);
+    if (!name || !choices.length) return [];
+    const max = Math.min(Math.max(1, int(o.maxSelect, 1)), choices.length);
+    return [{ name, minSelect: Math.min(int(o.minSelect, 0), max), maxSelect: max, choices }];
+  });
 }

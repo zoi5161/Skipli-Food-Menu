@@ -8,6 +8,7 @@
 import { after } from "next/server";
 import { expireRestaurantCache } from "@/lib/menu/expire";
 import { takeSnapshot, replaceMenu } from "@/lib/menu/history";
+import { optionGroupsInput, writeOptionGroups } from "@/lib/menu/options";
 import { removeJobFile } from "@/lib/menu/jobs";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -150,6 +151,8 @@ const itemInput = z.object({
     .array(z.object({ name: z.string().trim().min(1, "Each size needs a name").max(30, "Size names: keep them under 30 characters"), price: z.string().max(20) }))
     .max(MAX_VARIANTS, `Up to ${MAX_VARIANTS} sizes per item`)
     .default([]),
+  // Nhóm tùy chọn ("Choose a protein", "Toppings"…). Không gửi = giữ nguyên nhóm đang có.
+  optionGroups: optionGroupsInput.optional(),
 });
 
 export async function saveItem(input: z.input<typeof itemInput>): Promise<ActionResult> {
@@ -182,6 +185,7 @@ export async function saveItem(input: z.input<typeof itemInput>): Promise<Action
     };
 
     let savedId: string;
+    const groups = data.optionGroups;
     if (data.id) {
       await assertOwned("menuItem", restaurant.id, [data.id]);
       const current = await db.menuItem.findUniqueOrThrow({ where: { id: data.id }, select: { categoryId: true } });
@@ -200,6 +204,7 @@ export async function saveItem(input: z.input<typeof itemInput>): Promise<Action
         db.menuItemAllergen.createMany({ data: allergenIds.map((allergenId) => ({ itemId: data.id!, allergenId })) }),
       ]);
       savedId = data.id;
+      if (groups) await db.$transaction((tx) => writeOptionGroups(tx, savedId, groups));
     } else {
       const created = await db.menuItem.create({
         data: {
@@ -213,6 +218,7 @@ export async function saveItem(input: z.input<typeof itemInput>): Promise<Action
         },
       });
       savedId = created.id;
+      if (groups?.length) await db.$transaction((tx) => writeOptionGroups(tx, savedId, groups, { replace: false }));
     }
     expireRestaurantCache(restaurant);
     return { ok: true, id: savedId };
@@ -415,6 +421,7 @@ const importInput = z.object({
                 .array(z.object({ name: z.string().trim().min(1).max(30), priceCents: z.number().int().min(0).max(10_000_000) }))
                 .max(MAX_VARIANTS)
                 .default([]),
+              optionGroups: optionGroupsInput,
             }),
           )
           .max(MAX_IMPORT_DISHES),
@@ -455,7 +462,9 @@ export async function importMenu(input: z.input<typeof importInput>): Promise<Ac
 
         if (data.mode === "replace") {
           const before = await tx.category.count({ where: { restaurantId: restaurant.id } });
-          await replaceMenu(tx, restaurant.id, { version: 1, categories: data.categories });
+          // Món không có nhóm tùy chọn trong file mới: giữ nhóm đang có (AI có thể bỏ sót)
+          const categories = data.categories.map((c) => ({ ...c, items: c.items.map((it) => ({ ...it, optionGroups: it.optionGroups.length ? it.optionGroups : undefined })) }));
+          await replaceMenu(tx, restaurant.id, { version: 1, categories });
           return { added: total, newCategories: Math.max(0, data.categories.length - before) };
         }
 
@@ -478,7 +487,7 @@ export async function importMenu(input: z.input<typeof importInput>): Promise<Ac
             // Cỡ: cần ít nhất 2; chỉ 1 cỡ thì coi như một giá
             const variants = it.variants.length >= 2 ? it.variants : [];
             const priceCents = variants.length ? Math.min(...variants.map((v) => v.priceCents)) : (it.variants[0]?.priceCents ?? it.priceCents);
-            await tx.menuItem.create({
+            const created = await tx.menuItem.create({
               data: {
                 restaurantId: restaurant.id,
                 categoryId,
@@ -488,7 +497,9 @@ export async function importMenu(input: z.input<typeof importInput>): Promise<Ac
                 position: pos++,
                 variants: { create: variants.map((v, i) => ({ name: v.name, priceCents: v.priceCents, position: i })) },
               },
+              select: { id: true },
             });
+            if (it.optionGroups.length) await writeOptionGroups(tx, created.id, it.optionGroups, { replace: false });
             added++;
           }
         }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { DIETARY_LABEL, DIETARY_TAGS, formatPrice, formatServingTimes, type DietaryTagValue } from "@/lib/menu/format";
+import { DIETARY_LABEL, DIETARY_TAGS, formatPrice, formatServingTimes, selectionLabel, type DietaryTagValue } from "@/lib/menu/format";
 import type { PublicCategory, PublicItem } from "@/lib/menu/public";
 import type { MenuStyleKey } from "@/lib/menu/styles";
 import { PriceText } from "./price";
@@ -376,6 +376,23 @@ function ItemSheet({ item, currency, allergens, onClose }: { item: PublicItem; c
               ))}
             </p>
           )}
+
+          {item.optionGroups.map((g) => (
+            <div key={g.name} className="mt-5" role="group" aria-label={g.name}>
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="text-xs font-semibold tracking-wider text-neutral-500 uppercase">{g.name}</h3>
+                <span className="text-xs text-neutral-500">{selectionLabel(g.minSelect, g.maxSelect)}</span>
+              </div>
+              <ul className="mt-2 divide-y divide-neutral-100 rounded-2xl border border-neutral-200">
+                {g.choices.map((c) => (
+                  <li key={c.name} className="flex justify-between px-4 py-2.5 text-sm">
+                    <span>{c.name}</span>
+                    {c.priceCents > 0 && <span className="text-neutral-600 tabular-nums">+{formatPrice(c.priceCents, currency)}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
 
           {item.extras.length > 0 && (
             <div className="mt-5">

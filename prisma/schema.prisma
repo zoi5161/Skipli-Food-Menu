@@ -194,6 +194,8 @@ model MenuItem {
   clicks    ItemClick[]
   // Giá theo cỡ (Small/Large, Glass/Bottle…). Có cỡ thì priceCents = giá thấp nhất (để sắp xếp, "from $x").
   variants  ItemVariant[]
+  // Nhóm tùy chọn của riêng món (Woflow gọi là "modifier"): "Choose a protein", "Toppings"…
+  optionGroups OptionGroup[]
 
   @@index([restaurantId])
   @@index([categoryId, position])
@@ -210,6 +212,33 @@ model ItemVariant {
   position   Int      @default(0)
 
   @@index([itemId, position])
+}
+
+/// Nhóm tùy chọn của một món: khách chọn từ minSelect tới maxSelect lựa chọn. Ví dụ "Substitute protein"
+/// (chọn 0–1: Chicken, Shrimp, Tofu), "Toppings" (chọn 0–11, mỗi topping +$1.00). Cỡ món vẫn dùng ItemVariant.
+model OptionGroup {
+  id        String         @id @default(cuid())
+  itemId    String
+  item      MenuItem       @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  name      String
+  minSelect Int            @default(0)
+  maxSelect Int            @default(1)
+  position  Int            @default(0)
+  choices   OptionChoice[]
+
+  @@index([itemId, position])
+}
+
+/// Một lựa chọn trong nhóm, giá CỘNG THÊM vào giá món (0 = không tính thêm).
+model OptionChoice {
+  id         String      @id @default(cuid())
+  groupId    String
+  group      OptionGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name       String
+  priceCents Int         @default(0)
+  position   Int         @default(0)
+
+  @@index([groupId, position])
 }
 
 model Extra {

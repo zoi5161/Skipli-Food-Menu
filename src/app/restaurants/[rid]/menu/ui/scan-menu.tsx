@@ -4,7 +4,8 @@ import { useParams } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { Button, Dialog, cx, inputClass, useToast } from "@/components/ui";
 import { compareDish, currentIndex, priceWarning, removedDishes, type DishChange, type PricedDish } from "@/lib/menu/compare";
-import { centsToInput, parsePriceInput } from "@/lib/menu/format";
+import { centsToInput, formatPrice, parsePriceInput, selectionLabel, type OptionGroupValue } from "@/lib/menu/format";
+import { readWoflowMenu } from "@/lib/menu/woflow";
 import { resizeImage } from "@/lib/resize-image";
 import { restaurantPath } from "@/lib/restaurant-path";
 import { MAX_MENU_FILE_MB, isPdfFile, putFile } from "@/lib/upload-client";
@@ -15,9 +16,11 @@ import { startMenuUpload } from "../upload-actions";
 // → nhân viên XEM LẠI, sửa, bỏ món sai → bấm thêm. Không có gì được lưu trước khi bấm đồng ý.
 
 type DraftVariant = { name: string; price: string };
-type DraftItem = { key: string; include: boolean; name: string; description: string; price: string; variants: DraftVariant[] };
+type DraftItem = { key: string; include: boolean; name: string; description: string; price: string; variants: DraftVariant[]; optionGroups: OptionGroupValue[] };
 type DraftCategory = { key: string; include: boolean; name: string; items: DraftItem[] };
-export type ReadResult = { categories: { name: string; items: { name: string; description: string | null; priceCents: number | null; variants: { name: string; priceCents: number }[] }[] }[] };
+export type ReadResult = {
+  categories: { name: string; items: { name: string; description: string | null; priceCents: number | null; variants: { name: string; priceCents: number }[]; optionGroups?: OptionGroupValue[] }[] }[];
+};
 
 const MAX_PHOTOS = 4;
 let keySeq = 0;
@@ -33,6 +36,7 @@ function toDraft(result: ReadResult, into: DraftCategory[]): DraftCategory[] {
       description: it.description ?? "",
       price: centsToInput(it.priceCents),
       variants: it.variants.map((v) => ({ name: v.name, price: centsToInput(v.priceCents) })),
+      optionGroups: it.optionGroups ?? [],
     }));
     // Nhiều ảnh (nhiều trang menu) cùng tên danh mục thì gộp lại
     const same = out.find((x) => x.name.trim().toLowerCase() === c.name.trim().toLowerCase());
@@ -125,6 +129,19 @@ export function ScanMenuDialog({
     const problems: string[] = [];
     for (const [i, file] of list.entries()) {
       try {
+        // File menu Woflow (.json): đọc ngay trên trình duyệt, không cần AI
+        if (/\.json$/i.test(file.name) || file.type === "application/json") {
+          if (file.size > 5 * 1024 * 1024) throw new Error("The menu file is over 5 MB");
+          let data: unknown;
+          try {
+            data = JSON.parse(await file.text());
+          } catch {
+            throw new Error("This file isn't valid JSON");
+          }
+          acc = toDraft(readWoflowMenu(data), acc);
+          setProgress({ done: i + 1, total: list.length });
+          continue;
+        }
         let res: Response;
         if (isPdfFile(file)) {
           // PDF: tải thẳng lên kho (tới 20 MB), rồi nhờ máy chủ đọc file đó
@@ -197,6 +214,7 @@ export function ScanMenuDialog({
               description: it.description.trim() || null,
               priceCents: cents(it.price),
               variants: it.variants.map((v) => ({ name: v.name.trim(), priceCents: cents(v.price) ?? 0 })),
+              optionGroups: it.optionGroups,
             })),
         }))
         .filter((c) => c.items.length > 0),
@@ -261,9 +279,9 @@ export function ScanMenuDialog({
               <circle cx="12" cy="13" r="3.5" />
             </svg>
             <span className="font-semibold">Choose a PDF or photos</span>
-            <span className="text-sm text-neutral-500">PDF, JPG, PNG or WebP · up to {MAX_PHOTOS} files</span>
+            <span className="text-sm text-neutral-500">PDF, JPG, PNG, WebP or a Woflow menu file (.json) · up to {MAX_PHOTOS} files</span>
           </label>
-          <input id={inputId} type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/*" multiple className="sr-only" aria-label="Menu files" onChange={(e) => read(e.target.files)} />
+          <input id={inputId} type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/*,application/json,.json" multiple className="sr-only" aria-label="Menu files" onChange={(e) => read(e.target.files)} />
         </div>
       )}
 
@@ -400,7 +418,26 @@ export function ScanMenuDialog({
                             placeholder="Description (optional)"
                             maxLength={500}
                           />
-                          {(change || warn) && (
+                          {it.optionGroups.length > 0 && (
+                          <ul className="flex flex-wrap gap-1.5" aria-label={`Options of ${it.name}`}>
+                            {it.optionGroups.map((g) => (
+                              <li key={g.name} className="flex items-center gap-1 rounded-full bg-violet-50 py-0.5 pr-1 pl-2.5 text-xs text-violet-800" title={g.choices.map((ch) => (ch.priceCents ? `${ch.name} +${formatPrice(ch.priceCents, current.currency)}` : ch.name)).join(", ")}>
+                                <span>
+                                  <b>{g.name}</b> · {selectionLabel(g.minSelect, g.maxSelect)} · {g.choices.length} {g.choices.length === 1 ? "choice" : "choices"}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => editItem(c.key, it.key, { optionGroups: it.optionGroups.filter((x) => x.name !== g.name) })}
+                                  aria-label={`Remove ${g.name} from ${it.name}`}
+                                  className="rounded-full px-1 hover:bg-violet-100"
+                                >
+                                  ✕
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {(change || warn) && (
                             <div className="flex flex-wrap gap-1.5 text-xs font-semibold">
                               {change && (
                                 <span className={cx("rounded-full px-2 py-0.5", CHANGE_CHIP[change.kind])}>

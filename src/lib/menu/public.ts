@@ -1,7 +1,8 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/lib/db";
-import { allergenCode, type DietaryTagValue, type Variant } from "./format";
+import { allergenCode, type DietaryTagValue, type OptionGroupValue, type Variant } from "./format";
+import { OPTION_GROUP_SELECT } from "./load";
 import type { ContactChoice } from "./contact";
 import type { MenuStyleKey } from "./styles";
 import { parseHours, type WeekHours } from "./hours";
@@ -29,6 +30,7 @@ export type PublicItem = {
   dietaryTags: DietaryTagValue[];
   allergenCodes: string[];
   extras: { name: string; priceCents: number }[];
+  optionGroups: OptionGroupValue[];
 };
 
 export type PublicCategory = {
@@ -95,6 +97,7 @@ export async function loadPublicMenu(slug: string): Promise<PublicMenu | null> {
               allergens: { select: { allergenId: true } },
               extras: { include: { extra: true } },
               variants: { orderBy: { position: "asc" }, select: { name: true, priceCents: true } },
+              optionGroups: { orderBy: { position: "asc" }, select: OPTION_GROUP_SELECT },
             },
           },
         },
@@ -166,6 +169,7 @@ export async function loadPublicMenu(slug: string): Promise<PublicMenu | null> {
             .map((e) => e.extra)
             .sort((a, b) => a.position - b.position)
             .map((e) => ({ name: e.name, priceCents: e.priceCents })),
+          optionGroups: i.optionGroups,
         })),
       })),
     allergens: r.allergens.map((a, i) => ({ code: allergenCode(i), name: a.name })),
