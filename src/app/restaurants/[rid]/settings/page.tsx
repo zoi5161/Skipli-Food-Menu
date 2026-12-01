@@ -7,7 +7,7 @@ import { publicSiteUrl } from "@/lib/site-url";
 import { SETTINGS_TABS, type SettingsData, type SettingsTab } from "./tabs";
 import { SettingsEditor } from "./ui/settings-editor";
 
-export const metadata: Metadata = { title: "Settings · Skipli Food Menu" };
+export const metadata: Metadata = { title: "Settings · Skipli Menu" };
 
 async function SettingsContent({ searchParams }: { searchParams: PageProps<"/restaurants/[rid]/settings">["searchParams"] }) {
   const [{ restaurant: r }, params] = await Promise.all([requireRestaurant(), searchParams]);

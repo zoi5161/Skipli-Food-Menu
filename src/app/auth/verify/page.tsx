@@ -7,7 +7,7 @@ import { consumeLoginToken } from "@/lib/auth";
 import { homeFor } from "@/lib/legacy-redirect";
 import { restaurantPath } from "@/lib/restaurant-path";
 
-export const metadata: Metadata = { title: "Sign in · Skipli Food Menu" };
+export const metadata: Metadata = { title: "Sign in · Skipli Menu" };
 
 // Mở link trong email chỉ hiện nút "Continue"; bấm nút mới đăng nhập.
 // Lý do: một số hộp thư tự mở link để quét virus, nếu đăng nhập ngay khi mở link thì link sẽ bị dùng mất.
@@ -41,7 +41,7 @@ async function VerifyContent({ searchParams }: { searchParams: PageProps<"/auth/
         type="submit"
         className="w-full rounded-full bg-brand px-5 py-3 font-semibold text-white transition hover:bg-brand-dark"
       >
-        Continue to your dashboard
+        Continue
       </button>
     </form>
   );

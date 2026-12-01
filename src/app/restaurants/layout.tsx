@@ -7,11 +7,25 @@ import { signOutAction } from "./actions";
 import { RefreshButton } from "./refresh-button";
 import { StudioNav } from "./studio-nav";
 
-// Khung chung của Studio: thanh trên cùng (Restaurants · Import CSV) cho nhân viên Skipli.
+// Khung chung của Studio: thanh trên cùng (Restaurants · Bulk upload · Import CSV) cho nhân viên Skipli.
 // Phần đọc phiên đăng nhập nằm trong <Suspense> để khung trang hiện ngay.
-async function TopLinks() {
+async function TopLinks({ variant }: { variant: "bar" | "row" }) {
   const user = await requireUser();
-  return <StudioNav staff={isStaff(user)} />;
+  return <StudioNav staff={isStaff(user)} variant={variant} />;
+}
+
+/** Ai đang đăng nhập (máy tính): email + nhãn "Staff". */
+async function Account() {
+  const user = await requireUser();
+  return (
+    <span className="hidden items-center gap-2 lg:flex" title={user.email}>
+      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand uppercase" aria-hidden>
+        {user.email[0]}
+      </span>
+      <span className="max-w-[200px] truncate text-sm text-neutral-600">{user.email}</span>
+      {isStaff(user) && <span className="rounded-full bg-neutral-900 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-white uppercase">Staff</span>}
+    </span>
+  );
 }
 
 export default function StudioLayout({ children }: { children: ReactNode }) {
@@ -22,11 +36,14 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
           <Link href="/restaurants" className="shrink-0" aria-label="Skipli Menu studio">
             <Brand size="sm" />
           </Link>
-          <span className="h-5 w-px bg-neutral-200" />
-          <Suspense fallback={<span className="h-4 w-40 animate-pulse rounded bg-neutral-100" />}>
-            <TopLinks />
+          <span className="hidden h-5 w-px bg-neutral-200 md:block" />
+          <Suspense fallback={<span className="hidden h-4 w-40 animate-pulse rounded bg-neutral-100 md:block" />}>
+            <TopLinks variant="bar" />
           </Suspense>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-3">
+            <Suspense fallback={null}>
+              <Account />
+            </Suspense>
             <RefreshButton />
           </div>
           <form action={signOutAction}>
@@ -35,6 +52,9 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
             </button>
           </form>
         </div>
+        <Suspense fallback={<div className="h-10 md:hidden" />}>
+          <TopLinks variant="row" />
+        </Suspense>
       </header>
       {children}
     </div>

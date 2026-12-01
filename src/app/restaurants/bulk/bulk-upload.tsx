@@ -24,6 +24,7 @@ export function BulkUpload({ restaurants, initialJobs }: { restaurants: R[]; ini
   const listId = useId();
   const [pending, setPending] = useState<Pending[]>([]);
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false); // đang kéo file vào khung
   const [jobs, setJobs] = useState(initialJobs);
   const byLabel = useMemo(() => new Map(restaurants.map((r) => [label(r).toLowerCase(), r])), [restaurants]);
   const seq = useRef(0);
@@ -106,8 +107,27 @@ export function BulkUpload({ restaurants, initialJobs }: { restaurants: R[]; ini
       </div>
 
       <section aria-label="Files to upload" className="space-y-3">
-        <label htmlFor={inputId} className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-neutral-300 bg-white px-6 py-8 text-center hover:border-brand">
-          <span className="font-semibold">Choose menu files</span>
+        <label
+          htmlFor={inputId}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            add(e.dataTransfer.files);
+          }}
+          className={cx(
+            "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition",
+            dragging ? "border-brand bg-brand-soft" : "border-neutral-300 bg-white hover:border-brand",
+          )}
+        >
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="text-brand" aria-hidden>
+            <path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+          </svg>
+          <span className="font-semibold">{dragging ? "Drop the files here" : "Drag menu files here, or click to choose"}</span>
           <span className="text-sm text-neutral-500">PDF, JPG, PNG or WebP · up to {MAX_MENU_FILE_MB} MB each · many at once</span>
         </label>
         <input
@@ -161,9 +181,11 @@ export function BulkUpload({ restaurants, initialJobs }: { restaurants: R[]; ini
                   </div>
                   <div className="flex items-center gap-2 sm:w-40 sm:justify-end">
                     {p.state === "uploading" && (
-                      <span className="flex items-center gap-2 text-sm text-neutral-600">
-                        <Spinner className="h-4 w-4" />
-                        {Math.round(p.progress * 100)}%
+                      <span className="flex w-full items-center gap-2 text-sm text-neutral-600" role="progressbar" aria-valuenow={Math.round(p.progress * 100)} aria-label={`Uploading ${p.file.name}`}>
+                        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-neutral-200">
+                          <span className="block h-full rounded-full bg-brand transition-[width]" style={{ width: `${Math.max(4, Math.round(p.progress * 100))}%` }} />
+                        </span>
+                        <span className="w-9 text-right tabular-nums">{Math.round(p.progress * 100)}%</span>
                       </span>
                     )}
                     {(p.state === "ready" || p.state === "error") && (

@@ -10,7 +10,7 @@ function PendingHint() {
 }
 
 /** Thanh trên cùng của Studio. "Bulk upload" và "Import CSV" chỉ hiện với nhân viên. */
-export function StudioNav({ staff }: { staff: boolean }) {
+export function StudioNav({ staff, variant = "bar" }: { staff: boolean; variant?: "bar" | "row" }) {
   const pathname = usePathname();
   const links = [
     { href: "/restaurants", label: "Restaurants", active: pathname === "/restaurants" || (pathname.startsWith("/restaurants/") && !/^\/restaurants\/(import|bulk)/.test(pathname)) },
@@ -22,7 +22,8 @@ export function StudioNav({ staff }: { staff: boolean }) {
       : []),
   ];
   return (
-    <nav className="flex min-w-0 gap-1 overflow-x-auto" aria-label="Studio">
+    // "bar": trong thanh trên cùng (máy tính); "row": hàng riêng bên dưới (điện thoại), đủ cả 3 mục
+    <nav className={variant === "bar" ? "hidden min-w-0 gap-1 md:flex" : "scroll-fade flex gap-1 overflow-x-auto px-3 pr-10 pb-2 md:hidden"} aria-label="Studio">
       {links.map((l) => (
         <Link
           key={l.href}

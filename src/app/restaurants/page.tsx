@@ -27,7 +27,7 @@ async function RestaurantList({ searchParams }: { searchParams: PageProps<"/rest
     ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" as const } }, { city: { contains: q, mode: "insensitive" as const } }] } : {}),
     ...(filter === "no-menu" ? { items: { none: {} } } : filter === "live" ? { isPublished: true } : filter === "review" ? { menuJobs: { some: { status: "READY" as const } } } : {}),
   };
-  const [restaurants, total, all] = await Promise.all([
+  const [restaurants, total, all, toReview, noMenu, live] = await Promise.all([
     db.restaurant.findMany({
       where,
       orderBy: [{ updatedAt: "desc" }],
@@ -36,16 +36,20 @@ async function RestaurantList({ searchParams }: { searchParams: PageProps<"/rest
     }),
     db.restaurant.count({ where }),
     db.restaurant.count({ where: scope }),
+    db.restaurant.count({ where: { ...scope, menuJobs: { some: { status: "READY" } } } }),
+    db.restaurant.count({ where: { ...scope, items: { none: {} } } }),
+    db.restaurant.count({ where: { ...scope, isPublished: true } }),
   ]);
   // Chủ một quán (không phải nhân viên): vào thẳng quán của mình
   if (!staff && all === 1 && !q && filter === "all") redirect(restaurantPath(restaurants[0].id));
   if (!staff && all === 0) redirect("/onboarding");
 
+  // Ô số liệu ở đầu trang, bấm để lọc
   const tabs = [
-    { key: "all", label: "All" },
-    { key: "review", label: "To review" },
-    { key: "no-menu", label: "No menu yet" },
-    { key: "live", label: "Live" },
+    { key: "all", label: "All restaurants", count: all, tone: "text-neutral-900" },
+    { key: "review", label: "To review", count: toReview, tone: "text-amber-700" },
+    { key: "no-menu", label: "No menu yet", count: noMenu, tone: "text-neutral-500" },
+    { key: "live", label: "Live", count: live, tone: "text-green-700" },
   ];
   const href = (f: string) => {
     const p = new URLSearchParams({ ...(q ? { q } : {}), ...(f !== "all" ? { filter: f } : {}) }).toString();
@@ -58,7 +62,7 @@ async function RestaurantList({ searchParams }: { searchParams: PageProps<"/rest
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Restaurants</h1>
           <p className="mt-1 text-neutral-600">
-            {all} {all === 1 ? "restaurant" : "restaurants"}. Open one to upload its menu and copy the menu ID for Skipli Now.
+            Open a restaurant to upload its menu, then copy its menu ID for Skipli Now.
           </p>
         </div>
         {staff && (
@@ -72,6 +76,20 @@ async function RestaurantList({ searchParams }: { searchParams: PageProps<"/rest
           </div>
         )}
       </div>
+
+      <nav aria-label="Filter" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {tabs.map((t) => (
+          <Link
+            key={t.key}
+            href={href(t.key)}
+            aria-current={t.key === filter ? "page" : undefined}
+            className={`rounded-2xl border bg-white px-4 py-3 transition hover:border-brand/50 hover:shadow-sm ${t.key === filter ? "border-brand ring-2 ring-brand/15" : "border-neutral-200"}`}
+          >
+            <span className={`block text-2xl font-semibold tabular-nums ${t.tone}`}>{t.count}</span>
+            <span className="text-sm text-neutral-600">{t.label}</span>
+          </Link>
+        ))}
+      </nav>
 
       {staff && <AddRestaurantForm />}
 
@@ -92,18 +110,6 @@ async function RestaurantList({ searchParams }: { searchParams: PageProps<"/rest
             Search
           </button>
         </form>
-        <nav aria-label="Filter" className="flex gap-1 rounded-full bg-neutral-200/70 p-1">
-          {tabs.map((t) => (
-            <Link
-              key={t.key}
-              href={href(t.key)}
-              aria-current={t.key === filter ? "page" : undefined}
-              className={`rounded-full px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap ${t.key === filter ? "bg-white text-neutral-900 shadow-sm" : "text-neutral-600 hover:text-neutral-900"}`}
-            >
-              {t.label}
-            </Link>
-          ))}
-        </nav>
       </div>
 
       {restaurants.length === 0 ? (
@@ -116,15 +122,21 @@ async function RestaurantList({ searchParams }: { searchParams: PageProps<"/rest
             const place = [r.city, r.region].filter(Boolean).join(", ");
             const dishes = r._count.items;
             return (
-              <li key={r.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
+              <li key={r.id} className="flex flex-col gap-2 px-4 py-3 transition hover:bg-neutral-50 sm:flex-row sm:items-center sm:gap-4">
                 <div className="min-w-0 flex-1">
                   <Link href={restaurantPath(r.id)} className="font-semibold hover:text-brand hover:underline">
                     {r.name}
                   </Link>
-                  <p className="text-sm text-neutral-500">
-                    {place || "No city"} ·{" "}
-                    <span className={dishes ? "" : "font-medium text-amber-700"}>{dishes ? `${dishes} ${dishes === 1 ? "dish" : "dishes"}` : "No menu yet"}</span> ·{" "}
-                    <span className={r.isPublished ? "text-green-700" : ""}>{r.isPublished ? "Live" : "Off"}</span>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral-500">
+                    <span>{place || "No city"}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${dishes ? "bg-neutral-100 text-neutral-600" : "bg-amber-50 text-amber-800"}`}>
+                      {dishes ? `${dishes} ${dishes === 1 ? "dish" : "dishes"}` : "No menu yet"}
+                    </span>
+                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${r.isPublished ? "bg-green-50 text-green-700" : "bg-neutral-100 text-neutral-500"}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${r.isPublished ? "bg-green-600" : "bg-neutral-400"}`} aria-hidden />
+                      {r.isPublished ? "Live" : "Off"}
+                    </span>
+                    {r._count.menuJobs > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Upload ready to review</span>}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

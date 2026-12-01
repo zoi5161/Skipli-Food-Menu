@@ -11,7 +11,7 @@ import { requireRestaurant } from "@/lib/restaurant";
 import { restaurantPath } from "@/lib/restaurant-path";
 import { US_TIME_ZONES } from "@/lib/timezones";
 
-export const metadata: Metadata = { title: "Stats · Skipli Food Menu" };
+export const metadata: Metadata = { title: "Stats · Skipli Menu" };
 
 // Trang thống kê của chủ quán: lượt xem theo ngày, giờ đông khách, món được xem nhiều,
 // khách đến từ đâu, dùng máy gì, ở thành phố nào.

@@ -8,7 +8,7 @@ import { isStaff } from "@/lib/restaurant";
 import { restaurantPath } from "@/lib/restaurant-path";
 import { OnboardingForm } from "./onboarding-form";
 
-export const metadata: Metadata = { title: "Create your menu · Skipli Food Menu" };
+export const metadata: Metadata = { title: "Create your menu · Skipli Menu" };
 
 // Bản đầu: mỗi tài khoản một quán. Đã có quán thì vào thẳng trang Menu.
 // (Cùng đích với lúc vừa tạo quán xong, vì Next có thể vẽ lại trang này ngay sau khi tạo.)

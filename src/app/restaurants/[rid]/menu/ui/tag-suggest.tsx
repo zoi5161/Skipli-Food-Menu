@@ -12,9 +12,10 @@ export function SuggestTagsButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="secondary" onClick={() => setOpen(true)} className="gap-2 px-5 py-2.5">
+      <Button variant="secondary" onClick={() => setOpen(true)} className="gap-2 px-4 py-2.5 sm:px-5" aria-label="Suggest tags with AI">
         <span aria-hidden>✨</span>
-        Suggest tags with AI
+        <span className="sm:hidden">AI tags</span>
+        <span className="hidden sm:inline">Suggest tags with AI</span>
       </Button>
       {open && <SuggestTagsDialog onClose={() => setOpen(false)} />}
     </>

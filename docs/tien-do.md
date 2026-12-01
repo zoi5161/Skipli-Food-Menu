@@ -127,3 +127,9 @@
 
 - Sửa lỗi "No dish could be read" khi AI trả kết quả bị thiếu dấu đóng ngoặc hoặc bị cắt giữa chừng: app tự sửa và vẫn lấy được các món đọc đủ (thử lại với câu trả lời lỗi thật: đọc đủ 13 món).
 - Khi AI đang quá tải, Bulk upload chờ 20 giây rồi mới thử lại file đó, không báo lỗi ngay.
+
+## Rà soát lỗi và làm đẹp giao diện (01-12-2026)
+
+- Rà toàn bộ 19 trang trên máy tính và điện thoại: không có lỗi trình duyệt, không trang nào tràn màn hình. Sửa: trên điện thoại thanh trên cùng hiện đủ Restaurants · Bulk upload · Import CSV (trước bị che 2 mục); các thanh tab vuốt ngang có mép mờ để biết còn tab; tên app thống nhất "Skipli Menu"; trang chủ đưa người đã đăng nhập vào thẳng danh sách quán.
+- Danh sách quán có 4 ô số liệu bấm để lọc (Tất cả · Chờ duyệt · Chưa có menu · Đang mở), nhãn trạng thái có màu; thanh trên cùng hiện email người đang đăng nhập và nhãn "Staff".
+- Bulk upload kéo thả được file vào khung và có thanh tiến độ khi tải; danh sách món ghi rõ "2 sizes", "1 option group" dưới tên món.

@@ -21,7 +21,7 @@ export function SettingsEditor({ data, tab }: { data: SettingsData; tab: Setting
     <ToastProvider>
       <div className={cx("mx-auto space-y-6", tab === "design" ? "max-w-6xl" : "max-w-3xl")}>
         <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
-        <nav className="-mx-1 flex gap-1 overflow-x-auto px-1" aria-label="Settings sections">
+        <nav className="-mx-1 flex gap-1 overflow-x-auto px-1 max-md:scroll-fade max-md:pr-10" aria-label="Settings sections">
           {SETTINGS_TABS.map((t) => (
             <Link
               key={t}

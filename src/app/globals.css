@@ -38,6 +38,13 @@ body {
   }
 }
 
+/* Thanh tab vuốt ngang (điện thoại): mép phải mờ dần để biết còn tab phía sau.
+   Đi kèm padding phải (pr-10) để tab cuối cùng vẫn vuốt ra khỏi phần mờ. */
+@utility scroll-fade {
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  scrollbar-width: none;
+}
+
 /* Hộp thoại (thẻ <dialog>) */
 dialog::backdrop {
   background: rgb(15 18 25 / 0.45);

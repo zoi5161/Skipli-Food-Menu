@@ -31,12 +31,13 @@ export function useSave() {
   return { run, pending };
 }
 
-export function Badge({ children, tone = "neutral" }: { children: React.ReactNode; tone?: "neutral" | "amber" | "green" | "brand" }) {
+export function Badge({ children, tone = "neutral" }: { children: React.ReactNode; tone?: "neutral" | "amber" | "green" | "brand" | "violet" }) {
   const tones = {
     neutral: "bg-neutral-100 text-neutral-600",
     amber: "bg-amber-100 text-amber-800",
     green: "bg-emerald-50 text-emerald-700",
     brand: "bg-brand-soft text-brand",
+    violet: "bg-violet-50 text-violet-700",
   };
   return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${tones[tone]}`}>{children}</span>;
 }

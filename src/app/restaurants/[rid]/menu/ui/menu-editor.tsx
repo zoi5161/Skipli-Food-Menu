@@ -52,7 +52,7 @@ export function MenuEditor({
             <div className="flex flex-wrap gap-2">
               {tab === "items" && items.length > 0 && <SuggestTagsButton />}
               <ScanMenuButton current={current} variant={hasCategories ? "secondary" : "primary"} />
-              <Button onClick={() => setAdding(true)} className="px-5 py-2.5" variant={hasCategories ? "primary" : "secondary"}>
+              <Button onClick={() => setAdding(true)} className="px-4 py-2.5 sm:px-5" variant={hasCategories ? "primary" : "secondary"}>
                 {tab === "items" && hasCategories ? "Add an item" : "Add a category"}
               </Button>
             </div>
@@ -77,7 +77,7 @@ export function MenuEditor({
           </div>
         )}
 
-        <nav className="-mx-1 flex gap-1 overflow-x-auto px-1" aria-label="Menu sections">
+        <nav className="-mx-1 flex gap-1 overflow-x-auto px-1 max-md:scroll-fade max-md:pr-10" aria-label="Menu sections">
           {MENU_TABS.map((t) => (
             <Link
               key={t}

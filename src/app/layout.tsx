@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Skipli Food Menu",
+  title: "Skipli Menu",
   description: "Online menus for restaurants",
 };
 

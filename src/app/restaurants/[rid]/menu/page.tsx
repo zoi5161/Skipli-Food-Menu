@@ -8,7 +8,7 @@ import { MENU_TABS, type MenuTab } from "./tabs";
 import { MenuEditor } from "./ui/menu-editor";
 import type { ReadResult } from "./ui/scan-menu";
 
-export const metadata: Metadata = { title: "Menu · Skipli Food Menu" };
+export const metadata: Metadata = { title: "Menu · Skipli Menu" };
 
 async function MenuContent({ searchParams }: { searchParams: PageProps<"/restaurants/[rid]/menu">["searchParams"] }) {
   const [{ restaurant }, params] = await Promise.all([requireRestaurant(), searchParams]);

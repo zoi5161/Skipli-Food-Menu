@@ -28,7 +28,7 @@ export function DashboardNav({ variant }: { variant: "sidebar" | "tabs" }) {
 
   if (variant === "tabs") {
     return (
-      <nav className="flex gap-1 overflow-x-auto px-3 pb-2 md:hidden">
+      <nav className="scroll-fade flex gap-1 overflow-x-auto px-3 pr-10 pb-2 md:hidden">
         {LINKS.map((link) => (
           <Link
             key={link.href}

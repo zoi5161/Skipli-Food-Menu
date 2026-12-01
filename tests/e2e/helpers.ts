@@ -40,7 +40,7 @@ async function signInWithLink(page: Page, email: string) {
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.getByTestId("dev-login-link").click();
-  await page.getByRole("button", { name: "Continue to your dashboard" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/auth/verify"));
 }
 

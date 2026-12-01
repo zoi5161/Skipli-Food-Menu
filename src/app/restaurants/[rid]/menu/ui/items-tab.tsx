@@ -161,6 +161,14 @@ function ItemRow({
                 {DIETARY_LABEL[t]}
               </Badge>
             ))}
+            {item.variants.length >= 2 && <Badge>{item.variants.length} sizes</Badge>}
+            {item.optionGroups.length > 0 && (
+              <span title={item.optionGroups.map((g) => g.name).join(", ")}>
+                <Badge tone="violet">
+                  {item.optionGroups.length} {item.optionGroups.length === 1 ? "option group" : "option groups"}
+                </Badge>
+              </span>
+            )}
           </span>
         </span>
       </button>

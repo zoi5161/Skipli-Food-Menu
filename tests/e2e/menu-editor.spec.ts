@@ -12,12 +12,12 @@ test("link đăng nhập chỉ dùng được một lần", async ({ page }) => 
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   const link = await page.getByTestId("dev-login-link").getAttribute("href");
   await page.goto(link!);
-  await page.getByRole("button", { name: "Continue to your dashboard" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
 
   await page.context().clearCookies();
   await page.goto(link!);
-  await page.getByRole("button", { name: "Continue to your dashboard" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByText("invalid, already used, or expired")).toBeVisible();
 });
 
