@@ -63,7 +63,7 @@ export function BulkUpload({ restaurants, initialJobs }: { restaurants: R[]; ini
   async function uploadAll() {
     setBusy(true);
     for (const p of readyRows) {
-      edit(p.key, { state: "uploading", progress: 0 });
+      edit(p.key, { state: "uploading", progress: 0, error: undefined });
       try {
         const mime = menuFileMime(p.file);
         const t = await startBulkUpload({ restaurantId: p.restaurantId, mime, size: p.file.size });
@@ -73,7 +73,8 @@ export function BulkUpload({ restaurants, initialJobs }: { restaurants: R[]; ini
         if (!q.ok) throw new Error(q.error);
         edit(p.key, { state: "done", progress: 1 });
       } catch (e) {
-        edit(p.key, { state: "error", error: e instanceof Error ? e.message : "Upload failed" });
+        // Tải lỗi (mạng, kho từ chối): để lại "ready" kèm lỗi, bấm nút tải lên lần nữa là thử lại
+        edit(p.key, { state: "ready", progress: 0, error: e instanceof Error ? e.message : "Upload failed" });
       }
     }
     setBusy(false);
