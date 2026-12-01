@@ -122,3 +122,8 @@
 - Món có thêm **nhóm tùy chọn** (Woflow gọi là "modifier"): ví dụ "Choose a protein" (chọn 1: chicken, tofu, beef +$2), "Add toppings" (chọn tối đa 3, mỗi topping +$0.75). Sửa ngay trong hộp thoại món; khách thấy trong chi tiết món. Lịch sử menu, thay cả menu và khôi phục đều giữ nhóm tùy chọn.
 - AI đọc menu PDF / ảnh giờ đọc được cả nhóm tùy chọn in trên menu (thử thật: đọc đúng protein, topping, nóng/đá kèm giá cộng thêm).
 - **Xuất menu đúng định dạng Woflow** theo mã menu (`/api/menus/<mã>?format=woflow`): cùng cấu trúc file JSON Woflow mà Skipli Now đang đọc (danh mục, món, Size Choice, nhóm tùy chọn, giờ phục vụ). Nút **Upload menu** nhận cả file JSON Woflow: thử với file Woflow thật leader gửi, đọc đúng 82 món, 64 món có cỡ, 118 nhóm tùy chọn.
+
+## Sửa lỗi đọc menu PDF (01-12-2026)
+
+- Sửa lỗi "No dish could be read" khi AI trả kết quả bị thiếu dấu đóng ngoặc hoặc bị cắt giữa chừng: app tự sửa và vẫn lấy được các món đọc đủ (thử lại với câu trả lời lỗi thật: đọc đủ 13 món).
+- Khi AI đang quá tải, Bulk upload chờ 20 giây rồi mới thử lại file đó, không báo lỗi ngay.

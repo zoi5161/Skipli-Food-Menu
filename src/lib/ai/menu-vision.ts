@@ -151,18 +151,71 @@ export async function readMenuPhoto(
   throw new MenuReadError("The AI is busy, try again in a minute", "unavailable");
 }
 
-/** The model's JSON kept to clean categories and dishes (max 150 by default), prices in cents. Bad JSON → []. */
-export function parseMenuJson(text: string, maxItems = MAX_ITEMS): ReadMenuCategory[] {
+/**
+ * JSON trong câu trả lời của AI, kể cả khi AI viết hỏng phần cuối:
+ * - thiếu dấu đóng ngoặc ở cuối (thử thật 01-12-2026: Gemini trả menu đủ 13 món nhưng thiếu "]}" cuối cùng) → tự thêm;
+ * - bị cắt giữa chừng (hết chỗ trả lời) → bỏ phần dở dang sau món đủ cuối cùng rồi đóng ngoặc.
+ * Không đọc được thì undefined.
+ */
+export function parseLooseJson(text: string): unknown {
   const raw = String(text ?? "").replace(/```[a-z]*\n?/gi, "");
   const start = raw.search(/[[{]/);
-  const end = Math.max(raw.lastIndexOf("}"), raw.lastIndexOf("]"));
-  if (start < 0 || end <= start) return [];
-  let data: unknown;
-  try {
-    data = JSON.parse(raw.slice(start, end + 1));
-  } catch {
-    return [];
+  if (start < 0) return undefined;
+  const body = raw.slice(start);
+  const end = Math.max(body.lastIndexOf("}"), body.lastIndexOf("]"));
+  const tries = [end >= 0 ? body.slice(0, end + 1) : "", closeOpen(body), ...cutBack(body)];
+  for (const t of tries) {
+    if (!t) continue;
+    try {
+      return JSON.parse(t);
+    } catch {
+      // thử cách sửa kế tiếp
+    }
   }
+  return undefined;
+}
+
+/** Thêm các dấu đóng ngoặc còn thiếu (bỏ qua ngoặc nằm trong chuỗi). Ngoặc đóng sai chỗ thì bỏ cuộc (""). */
+function closeOpen(s: string): string {
+  const stack: string[] = [];
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === "\\") esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') inStr = true;
+    else if (ch === "{" || ch === "[") stack.push(ch === "{" ? "}" : "]");
+    else if (ch === "}" || ch === "]") {
+      if (stack.pop() !== ch) return "";
+      if (stack.length === 0) return s.slice(0, i + 1);
+    }
+  }
+  if (inStr) return "";
+  return s.replace(/[\s,]+$/, "") + stack.reverse().join("");
+}
+
+/** Cắt lùi về sau từng dấu "}" (một món / một nhóm đủ), bỏ dấu phẩy thừa rồi đóng ngoặc. Thử tối đa 20 chỗ cắt. */
+function cutBack(s: string): string[] {
+  const out: string[] = [];
+  let i = s.length;
+  while (out.length < 20) {
+    i = s.lastIndexOf("}", i - 1);
+    if (i <= 0) break;
+    const fixed = closeOpen(s.slice(0, i + 1));
+    if (fixed) out.push(fixed);
+  }
+  return out;
+}
+
+/** The model's JSON kept to clean categories and dishes (max 150 by default), prices in cents. Bad JSON → []. */
+export function parseMenuJson(text: string, maxItems = MAX_ITEMS): ReadMenuCategory[] {
+  const data = parseLooseJson(text);
+  if (data === undefined) return [];
   const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
   const out: ReadMenuCategory[] = [];
   let count = 0;

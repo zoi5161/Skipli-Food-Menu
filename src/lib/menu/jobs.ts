@@ -16,6 +16,8 @@ export const MAX_ACTIVE = 2;
 const MAX_ATTEMPTS = 3;
 const STALE_MS = 6 * 60_000;
 export const WORKER_BUDGET_MS = 200_000;
+// AI bận (Gemini báo quá tải): chờ một lúc rồi mới đọc file kế tiếp, thay vì thử lại ngay rồi hỏng cả 3 lần
+export const BUSY_PAUSE_MS = 20_000;
 
 /** Lấy một file đang chờ (hoặc bị bỏ dở) và đánh dấu đang đọc. Không còn thì null. */
 async function claimNext(): Promise<string | null> {
@@ -32,10 +34,10 @@ async function claimNext(): Promise<string | null> {
   return rows[0]?.id ?? null;
 }
 
-/** Đọc một file đã được nhận. Lỗi tạm thời (AI bận) thì cho lại hàng chờ, tối đa MAX_ATTEMPTS lần. */
-export async function processJob(jobId: string) {
+/** Đọc một file đã được nhận. Lỗi tạm thời (AI bận) thì cho lại hàng chờ, tối đa MAX_ATTEMPTS lần. Trả về true khi AI bận. */
+export async function processJob(jobId: string): Promise<boolean> {
   const job = await db.menuJob.findUnique({ where: { id: jobId } });
-  if (!job || job.status !== "READING") return;
+  if (!job || job.status !== "READING") return false;
   const fail = (error: string, retry: boolean) =>
     db.menuJob.update({
       where: { id: job.id },
@@ -46,7 +48,7 @@ export async function processJob(jobId: string) {
     bytes = await readMenuFile(job.fileKey);
   } catch (e) {
     await fail(e instanceof MenuFileMissingError ? e.message : e instanceof Error && e.message.startsWith("USER:") ? e.message.slice(5) : "Could not open the file", false);
-    return;
+    return false;
   }
   try {
     const r = await readMenuForRestaurant(job.restaurantId, { bytes, mime: job.mime });
@@ -55,10 +57,14 @@ export async function processJob(jobId: string) {
         where: { id: job.id },
         data: { status: "READY", result: { categories: r.categories } as unknown as Prisma.InputJsonValue, dishes: r.dishes, error: null, finishedAt: new Date() },
       });
-    } else await fail(r.error, r.retry);
+      return false;
+    }
+    await fail(r.error, r.retry);
+    return r.retry;
   } catch (e) {
     console.error("[menu-jobs] read failed", e instanceof Error ? e.message : e);
     await fail("Something went wrong while reading. Please try again.", true);
+    return true;
   }
 }
 
@@ -70,7 +76,8 @@ export async function runWorker(budgetMs = WORKER_BUDGET_MS): Promise<number> {
     if (active >= MAX_ACTIVE) break; // đủ người đọc rồi
     const id = await claimNext();
     if (!id) break;
-    await processJob(id);
+    const busy = await processJob(id);
+    if (busy && Date.now() + BUSY_PAUSE_MS < until) await new Promise((r) => setTimeout(r, BUSY_PAUSE_MS));
   }
   const left = await db.menuJob.count({ where: { status: "QUEUED" } });
   if (left > 0 && Date.now() >= until) await kickRemote();

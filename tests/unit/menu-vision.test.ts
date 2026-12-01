@@ -166,3 +166,21 @@ describe("file lớn: tải lên Gemini trước (Files API)", () => {
     expect((fetchFn.mock.calls[0][1].headers as Record<string, string>)["X-Goog-Upload-Header-Content-Length"]).toBe(String(11 * 1024 * 1024));
   });
 });
+
+describe("AI viết hỏng JSON", () => {
+  const dish = (n: string) => `{"name":"${n}","description":null,"price":11.5,"variants":[],"options":[{"name":"protein","min":1,"max":1,"choices":[{"name":"tofu","price":0}]}]}`;
+  it("thiếu dấu đóng ngoặc ở cuối (lỗi gặp thật với Gemini): vẫn đọc đủ món", () => {
+    const text = `{"categories":[{"name":"Bowls","items":[${dish("Teriyaki Bowl")},${dish("Curry Bowl")}]}`; // thiếu "]}"
+    expect(JSON.parse.bind(null, text)).toThrow();
+    const cats = parseMenuJson(text);
+    expect(cats[0].items.map((i) => i.name)).toEqual(["Teriyaki Bowl", "Curry Bowl"]);
+    expect(cats[0].items[0].optionGroups[0].name).toBe("protein");
+  });
+  it("bị cắt giữa chừng: giữ các món đủ, bỏ món dở dang", () => {
+    const text = `{"categories":[{"name":"Bowls","items":[${dish("Teriyaki Bowl")},${dish("Curry Bowl")},{"name":"Lemongr`;
+    expect(parseMenuJson(text)[0].items.map((i) => i.name)).toEqual(["Teriyaki Bowl", "Curry Bowl"]);
+  });
+  it("ngoặc trong chuỗi không làm sai", () => {
+    expect(parseMenuJson('{"categories":[{"name":"Tacos [3]","items":[{"name":"Al Pastor {spicy}","price":4}]}')[0].items[0].name).toBe("Al Pastor {spicy}");
+  });
+});
