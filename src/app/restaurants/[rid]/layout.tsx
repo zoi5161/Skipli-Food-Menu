@@ -10,12 +10,7 @@ async function RestaurantBar() {
   const { restaurant } = await requireRestaurant();
   return (
     <>
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="truncate font-semibold">{restaurant.name}</span>
-        <span className="hidden rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium tracking-wider text-neutral-500 sm:inline">
-          {restaurant.plan}
-        </span>
-      </span>
+      <span className="min-w-0 truncate font-semibold">{restaurant.name}</span>
       <Link href={previewPath(restaurant.id)} className="ml-auto hidden shrink-0 text-sm font-medium text-neutral-500 hover:text-neutral-900 sm:inline">
         View live menu
       </Link>

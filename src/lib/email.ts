@@ -66,3 +66,28 @@ export function loginEmail(link: string, minutes: number) {
 </table></td></tr></table></body></html>`;
   return { subject, text, html };
 }
+
+/** Email mời chủ quán: bấm nút để mở trang đăng nhập (đã điền sẵn email), rồi nhận link đăng nhập như bình thường. */
+export function ownerInviteEmail(restaurantName: string, loginUrl: string) {
+  const subject = `You can now edit ${restaurantName}'s menu`;
+  const text = [
+    "Hi,",
+    "",
+    `The Skipli team set up an account for you to manage ${restaurantName}'s menu.`,
+    "Change prices, mark dishes as sold out, or hide a dish. Your changes show up on your online menu and in Skipli Now right away.",
+    "",
+    "Sign in here with this email address:",
+    loginUrl,
+    "",
+    "If you weren't expecting this email, you can ignore it.",
+  ].join("\n");
+  const html = `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#171717">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 16px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:16px;padding:32px">
+<tr><td style="font-size:18px;font-weight:700"><img src="${esc(new URL("/assets/skipli-logo2-512.png", loginUrl).toString())}" alt="" width="28" height="28" style="vertical-align:middle;margin-right:8px">Skipli <span style="color:#1f4fae">Menu</span></td></tr>
+<tr><td style="padding-top:24px;font-size:16px;line-height:24px">The Skipli team set up an account for you to manage <strong>${esc(restaurantName)}</strong>'s menu. Change prices, mark dishes as sold out, or hide a dish. Your changes show up on your online menu and in Skipli Now right away.</td></tr>
+<tr><td style="padding-top:24px"><a href="${esc(loginUrl)}" style="display:inline-block;background:#1f4fae;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 24px;border-radius:999px">Sign in to edit your menu</a></td></tr>
+<tr><td style="padding-top:24px;font-size:13px;color:#737373">If you weren't expecting this email, you can ignore it.</td></tr>
+</table></td></tr></table></body></html>`;
+  return { subject, text, html };
+}

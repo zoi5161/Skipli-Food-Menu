@@ -133,3 +133,15 @@
 - Rà toàn bộ 19 trang trên máy tính và điện thoại: không có lỗi trình duyệt, không trang nào tràn màn hình. Sửa: trên điện thoại thanh trên cùng hiện đủ Restaurants · Bulk upload · Import CSV (trước bị che 2 mục); các thanh tab vuốt ngang có mép mờ để biết còn tab; tên app thống nhất "Skipli Menu"; trang chủ đưa người đã đăng nhập vào thẳng danh sách quán.
 - Danh sách quán có 4 ô số liệu bấm để lọc (Tất cả · Chờ duyệt · Chưa có menu · Đang mở), nhãn trạng thái có màu; thanh trên cùng hiện email người đang đăng nhập và nhãn "Staff".
 - Bulk upload kéo thả được file vào khung và có thanh tiến độ khi tải; danh sách món ghi rõ "2 sizes", "1 option group" dưới tên món.
+
+## Rà soát lần hai: chặn quán trùng, trang lỗi, menu trống (02-12-2026)
+
+- Thêm quán hoặc Import CSV không còn tạo quán trùng: ô "Add a restaurant" báo quán đã có kèm nút mở quán đó (hoặc "Add anyway"); màn hình xem trước CSV ghi rõ "Already in Studio" và "Same as row N", số trên nút Import đếm đúng.
+- Quán chưa có menu hiện khung lớn để kéo thả file menu, đọc ngay; danh sách món gắn nhãn vàng "No price" cho món thiếu giá hoặc giá $0. Link quán sai hiện trang lỗi có nút quay lại danh sách.
+- Trên điện thoại: 3 nút ở trang Menu gọn trong một hàng, tên món ở màn hình duyệt không bị che. Bỏ nhãn "FREE" cạnh tên quán; trang khách không ghi lặp tên thành phố.
+
+## Xem file gốc khi duyệt, mời chủ quán, nhật ký đổi giá (02-12-2026)
+
+- Màn hình duyệt món chia hai cột: file menu gốc (PDF hoặc ảnh) bên trái, danh sách món AI đọc bên phải, để so tên và giá mà không phải mở file riêng. Có cả với file từ Bulk upload; trên điện thoại bấm "Show original file" để xem.
+- Mời chủ quán tự sửa menu: ở Overview, nhân viên nhập email chủ quán và bấm "Invite owner". Chủ quán đăng nhập bằng email đó, chỉ thấy quán của mình (không thấy mã menu, Bulk upload, Import CSV), tự đổi giá, bật hết món; Skipli Now nhận giá mới qua mã menu. Nhân viên gỡ quyền được bất cứ lúc nào.
+- Nhật ký đổi giá ở tab History: mỗi lần đổi giá (sửa nhanh, sửa món, thay cả menu, khôi phục) ghi lại ai đổi, lúc nào, món / cỡ nào, giá cũ → giá mới; tìm theo tên món hoặc người đổi. Thêm bảng PriceChange trong database (Vercel tự tạo khi deploy).

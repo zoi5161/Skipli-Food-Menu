@@ -22,8 +22,9 @@ test("nhập file Woflow: xem lại nhóm tùy chọn, lưu; xuất lại dạng
   await signIn(page, staffEmail());
   const id = await addRestaurant(page, `Lotus Tea ${tag()}`);
 
-  await page.getByRole("button", { name: "Upload menu" }).click();
-  await page.getByRole("dialog", { name: "Upload menu" }).getByLabel("Menu files").setInputFiles({ name: "catalog.json", mimeType: "application/json", buffer: WOFLOW });
+  // Menu trống: chọn file ngay ở khung kéo thả, hộp thoại mở và đọc luôn
+  await expect(page.getByText("Drop the menu file here")).toBeVisible();
+  await page.getByLabel("Menu file", { exact: true }).setInputFiles({ name: "catalog.json", mimeType: "application/json", buffer: WOFLOW });
   const review = page.getByRole("dialog", { name: "Check the dishes before adding" });
   await expect(review.getByText("We read 4 dishes in 3 categories.")).toBeVisible();
   const tea = review.getByRole("list", { name: "Options of Taro Milk Tea" });
@@ -33,6 +34,8 @@ test("nhập file Woflow: xem lại nhóm tùy chọn, lưu; xuất lại dạng
   await tea.getByRole("button", { name: "Remove Preparation Choice from Taro Milk Tea" }).click();
   await review.getByRole("button", { name: "Add 4 dishes" }).click();
   await expectToast(page, "Added 4 dishes and 3 new categories");
+  // Món chưa có giá được nhắc ngay trong danh sách món
+  await expect(page.getByRole("button", { name: /Seasonal Soup/ }).getByText("No price")).toBeVisible();
 
   const groups = await query<{ item: string; name: string; minSelect: number; maxSelect: number; choices: string }>(
     `select i.name as item, g.name, g."minSelect", g."maxSelect", string_agg(c.name || ':' || c."priceCents", ',' order by c.position) as choices

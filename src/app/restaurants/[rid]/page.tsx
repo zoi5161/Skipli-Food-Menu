@@ -3,28 +3,34 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageLoading } from "@/components/page-loading";
 import { db } from "@/lib/db";
-import { requireRestaurant } from "@/lib/restaurant";
+import { isStaff, requireRestaurant } from "@/lib/restaurant";
+import { isStaffEmail } from "@/lib/staff";
 import { CopyButton } from "@/components/copy-button";
 import { QrCard } from "@/components/qr-card";
 import { loadStats } from "@/lib/analytics/stats";
 import { publicSiteUrl } from "@/lib/site-url";
 import { restaurantPath } from "@/lib/restaurant-path";
+import { OwnerCard } from "./owner-card";
 import { PageStatusCard } from "./page-status-card";
 
 export const metadata: Metadata = { title: "Overview · Skipli Menu" };
 
 // Trang tổng quan: số liệu 7 ngày, tình trạng trang, mã QR.
 async function Overview() {
-  const { restaurant } = await requireRestaurant();
+  const { restaurant, user } = await requireRestaurant();
+  const staff = isStaff(user);
   const where = { restaurantId: restaurant.id };
-  const [week, items, categories, extras, allergens, soldOut] = await Promise.all([
+  const [week, items, categories, extras, allergens, soldOut, owner] = await Promise.all([
     loadStats(restaurant.id, restaurant.timeZone, 7),
     db.menuItem.count({ where }),
     db.category.count({ where }),
     db.extra.count({ where }),
     db.allergen.count({ where }),
     db.menuItem.count({ where: { ...where, isSoldOut: true } }),
+    db.user.findUnique({ where: { id: restaurant.ownerId }, select: { email: true } }),
   ]);
+  // Quán đứng tên nhân viên (vừa tạo) = chưa mời chủ quán
+  const ownerEmail = owner && !isStaffEmail(owner.email) ? owner.email : null;
   // Tên miền lấy từ cấu hình (NEXT_PUBLIC_APP_URL, hoặc REMOTE_APP_URL khi dùng chung database với bản trên mạng).
   const host = new URL(publicSiteUrl()).host;
   const publicPath = `${host}/@${restaurant.slug}`;
@@ -43,26 +49,30 @@ async function Overview() {
         <p className="mt-1 font-mono text-sm text-neutral-500">{publicPath}</p>
       </div>
 
-      <section className="rounded-2xl border border-brand/30 bg-brand-soft/60 p-5" aria-labelledby="menu-id-title">
-        <h2 id="menu-id-title" className="text-xs font-medium tracking-wider text-brand uppercase">
-          Menu ID for Skipli Now
-        </h2>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <code className="rounded-lg bg-white px-3 py-1.5 font-mono text-sm break-all text-neutral-900" data-testid="menu-id">
-            {restaurant.menuCode}
-          </code>
-          <CopyButton text={restaurant.menuCode} label="Copy menu ID" className="px-4 py-1.5 text-sm" />
-          <a href={`/api/menus/${restaurant.menuCode}`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-brand">
-            View menu data
-          </a>
-          <a href={`/api/menus/${restaurant.menuCode}?format=woflow`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-brand">
-            Woflow format
-          </a>
-        </div>
-        <p className="mt-2 text-sm text-neutral-600">
-          {items === 0 ? "Upload the menu first, then paste this ID into the restaurant in Skipli Now." : "Paste this ID into the restaurant in Skipli Now. It stays the same when you edit the menu, so you only paste it once."}
-        </p>
-      </section>
+      {/* Mã menu cho Skipli Now và mời chủ quán: chỉ nhân viên Skipli thấy */}
+      {staff && (
+        <section className="rounded-2xl border border-brand/30 bg-brand-soft/60 p-5" aria-labelledby="menu-id-title">
+          <h2 id="menu-id-title" className="text-xs font-medium tracking-wider text-brand uppercase">
+            Menu ID for Skipli Now
+          </h2>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <code className="rounded-lg bg-white px-3 py-1.5 font-mono text-sm break-all text-neutral-900" data-testid="menu-id">
+              {restaurant.menuCode}
+            </code>
+            <CopyButton text={restaurant.menuCode} label="Copy menu ID" className="px-4 py-1.5 text-sm" />
+            <a href={`/api/menus/${restaurant.menuCode}`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-brand">
+              View menu data
+            </a>
+            <a href={`/api/menus/${restaurant.menuCode}?format=woflow`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-brand">
+              Woflow format
+            </a>
+          </div>
+          <p className="mt-2 text-sm text-neutral-600">
+            {items === 0 ? "Upload the menu first, then paste this ID into the restaurant in Skipli Now." : "Paste this ID into the restaurant in Skipli Now. It stays the same when you edit the menu, so you only paste it once."}
+          </p>
+        </section>
+      )}
+      {staff && <OwnerCard ownerEmail={ownerEmail} restaurantName={restaurant.name} />}
 
       <section className="rounded-2xl border border-neutral-200 bg-white p-5" aria-labelledby="week-title">
         <div className="flex items-baseline justify-between gap-3">

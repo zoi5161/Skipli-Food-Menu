@@ -4,7 +4,8 @@
 
 import { db } from "@/lib/db";
 import { expireRestaurantCache } from "@/lib/menu/expire";
-import { countDoc, parseMenuDoc, replaceMenu, takeSnapshot, type MenuDoc } from "@/lib/menu/history";
+import { countDoc, parseMenuDoc, readMenuDoc, replaceMenu, takeSnapshot, type MenuDoc } from "@/lib/menu/history";
+import { logPriceChanges, menuPriceDiff } from "@/lib/menu/price-log";
 import { requireRestaurant } from "@/lib/restaurant";
 
 export type SnapshotResult = { ok: true; doc: MenuDoc } | { ok: false; error: string };
@@ -26,7 +27,9 @@ export async function restoreSnapshot(snapshotId: string): Promise<{ ok: true; i
   await db.$transaction(
     async (tx) => {
       await takeSnapshot(tx, restaurant.id, "restore", `Before restoring the version from ${when}`, user.email);
+      const beforeDoc = await readMenuDoc(tx, restaurant.id);
       await replaceMenu(tx, restaurant.id, doc);
+      await logPriceChanges(tx, restaurant.id, menuPriceDiff(beforeDoc, await readMenuDoc(tx, restaurant.id)), "restore", user.email);
     },
     { timeout: 60_000 },
   );

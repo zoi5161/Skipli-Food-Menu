@@ -49,6 +49,16 @@ export async function writeLocalMenuFile(key: string, bytes: Uint8Array) {
 
 export class MenuFileMissingError extends Error {}
 
+/**
+ * Link xem file gốc (màn hình duyệt món). Có S3: link tải có hạn 10 phút, trình duyệt lấy thẳng từ kho
+ * (không qua máy chủ app, nên không vướng giới hạn ~4,5 MB của Vercel). Không có S3 (trên máy): null, đọc file trực tiếp.
+ */
+export async function menuFileViewUrl(key: string, mime: string): Promise<string | null> {
+  const s3 = s3Target();
+  if (!s3) return null;
+  return getSignedUrl(s3.client, new GetObjectCommand({ Bucket: s3.bucket, Key: key, ResponseContentType: mime, ResponseContentDisposition: "inline" }), { expiresIn: 600 });
+}
+
 export async function readMenuFile(key: string): Promise<Uint8Array> {
   const s3 = s3Target();
   try {

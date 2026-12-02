@@ -43,17 +43,30 @@ async function createOne(ownerId: string, r: RestaurantInput) {
   });
 }
 
-export type AddRestaurantState = { error?: string };
+export type AddRestaurantState = { error?: string; existing?: { id: string; name: string; place: string }; values?: { name: string; city: string; region: string } };
+
+/** Quán đã có trong Studio (cùng tên + thành phố, không phân biệt hoa thường). */
+async function findDuplicate(r: RestaurantInput) {
+  const key = duplicateKey(r.name, r.city);
+  const same = await db.restaurant.findMany({ where: { name: { equals: r.name.trim(), mode: "insensitive" } }, select: { id: true, name: true, city: true, region: true }, take: 20 });
+  return same.find((x) => duplicateKey(x.name, x.city) === key);
+}
 
 /** Ô "Add a restaurant" ở danh sách: tạo quán rồi mở mục Menu của quán đó để tải menu lên. */
 export async function addRestaurant(_prev: AddRestaurantState, form: FormData): Promise<AddRestaurantState> {
   let id: string;
+  // React xoá ô nhập sau mỗi lần gửi: trả lại giá trị để ô giữ nguyên khi có lỗi
+  const values = { name: String(form.get("name") ?? ""), city: String(form.get("city") ?? ""), region: String(form.get("region") ?? "") };
   try {
     const user = await requireStaff();
     const input = restaurantInput.parse({ name: form.get("name") ?? "", city: form.get("city") || undefined, region: form.get("region") || undefined });
+    if (form.get("force") !== "1") {
+      const dup = await findDuplicate(input);
+      if (dup) return { error: "This restaurant is already in Studio.", values, existing: { id: dup.id, name: dup.name, place: [dup.city, dup.region].filter(Boolean).join(", ") } };
+    }
     id = (await createOne(user.id, input)).id;
   } catch (e) {
-    return { error: message(e) };
+    return { error: message(e), values };
   }
   refresh();
   redirect(restaurantPath(id, "menu"));

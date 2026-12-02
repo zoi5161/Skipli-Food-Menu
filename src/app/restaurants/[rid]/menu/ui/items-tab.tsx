@@ -2,12 +2,14 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { SortableList } from "@/components/sortable-list";
-import { Button, EmptyState, Toggle, cx, useToast } from "@/components/ui";
+import { Toggle, cx, useToast } from "@/components/ui";
 import { DIETARY_LABEL, allergenCode, centsToInput, formatPrice, formatServingTimes } from "@/lib/menu/format";
+import { priceWarning } from "@/lib/menu/compare";
 import type { MenuCategory, MenuData, MenuItemRow } from "@/lib/menu/types";
 import { reorder, setItemFlags, setItemPrice } from "../actions";
 import { CategoryDialog } from "./category-dialog";
 import { ItemDialog } from "./item-dialog";
+import { UploadDropZone } from "./scan-menu";
 import { Badge, PencilIcon } from "./shared";
 
 type Editing = { kind: "item"; item: MenuItemRow | null; categoryId?: string } | { kind: "category" } | null;
@@ -19,11 +21,16 @@ export function ItemsTab({ data }: { data: MenuData }) {
   if (data.categories.length === 0) {
     return (
       <>
-        <EmptyState
-          title="Start with a category."
-          text="Items live inside categories, like Pizzas, Drinks, Desserts. Add one and your first dish goes in it."
-          action={<Button onClick={() => setEditing({ kind: "category" })}>Add a category</Button>}
-        />
+        <div className="space-y-3">
+          <UploadDropZone current={{ categories: [], dishes: [], currency: data.restaurant.currency }} />
+          <p className="text-center text-sm text-neutral-500">
+            No file?{" "}
+            <button type="button" onClick={() => setEditing({ kind: "category" })} className="font-semibold text-brand hover:underline">
+              Add a category
+            </button>{" "}
+            and type the dishes in.
+          </p>
+        </div>
         {editing?.kind === "category" && <CategoryDialog category={null} onClose={() => setEditing(null)} />}
       </>
     );
@@ -138,6 +145,7 @@ function ItemRow({
   }
 
   const codes = item.allergenIds.map((id) => allergenCodes.get(id)).filter(Boolean).join(", ");
+  const priceIssue = priceWarning(item); // món thiếu giá hoặc giá $0: nhắc kiểm tra, giống màn hình duyệt
 
   return (
     <div className={cx("flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3 sm:flex-nowrap sm:px-4", !flags.isVisible && "bg-neutral-50")}>
@@ -153,6 +161,7 @@ function ItemRow({
           <span className={cx("font-medium", !flags.isVisible && "text-neutral-400")}>{item.name}</span>
           {codes && <sup className="ml-1 font-mono text-[11px] text-neutral-500">{codes}</sup>}
           <span className="mt-1 flex flex-wrap gap-1">
+            {priceIssue && <Badge tone="amber">⚠ {priceIssue}</Badge>}
             {item.isFeatured && <Badge tone="brand">Chef&apos;s pick</Badge>}
             {flags.isSoldOut && <Badge tone="amber">Sold out</Badge>}
             {!flags.isVisible && <Badge>Hidden</Badge>}

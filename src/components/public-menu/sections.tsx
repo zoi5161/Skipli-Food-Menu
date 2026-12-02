@@ -63,6 +63,7 @@ export function LocationSection({ r, kit }: { r: R; kit: StyleKit }) {
   const t = kit.theme;
   const address = formatAddress(r);
   const go = directionsHref(r);
+  const cityLine = [r.city, [r.region, r.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   if (!address && !r.openingHours) return null;
   return (
     <section id="location" className="scroll-mt-28 pt-14" aria-labelledby="location-title">
@@ -80,8 +81,15 @@ export function LocationSection({ r, kit }: { r: R; kit: StyleKit }) {
               className="h-64 w-full border-0 sm:h-72"
             />
             <div className="p-5 sm:p-6">
-              <p className="text-lg font-semibold">{r.addressLine || r.city}</p>
-              <p className={t.muted}>{[r.city, [r.region, r.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ")}</p>
+              {/* Chỉ có thành phố (chưa có số nhà): ghi một dòng, không lặp "Austin / Austin, TX" */}
+              {r.addressLine ? (
+                <>
+                  <p className="text-lg font-semibold">{r.addressLine}</p>
+                  <p className={t.muted}>{cityLine}</p>
+                </>
+              ) : (
+                <p className="text-lg font-semibold">{cityLine}</p>
+              )}
               {r.addressNote && <p className={`mt-3 ${t.muted}`}>{r.addressNote}</p>}
               <div className="mt-4 grid grid-cols-2 gap-2">
                 {go && (

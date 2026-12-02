@@ -1,9 +1,11 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
 import { requestLoginLink, type LoginState } from "./actions";
 
 export function LoginForm() {
+  const invited = useSearchParams().get("email") ?? ""; // link trong email mời chủ quán: điền sẵn email
   const [state, formAction, pending] = useActionState<LoginState, FormData>(requestLoginLink, {
     status: "idle",
   });
@@ -41,7 +43,7 @@ export function LoginForm() {
           required
           autoComplete="email"
           inputMode="email"
-          defaultValue={state.status === "error" ? state.email : ""}
+          defaultValue={state.status === "error" ? state.email : invited.slice(0, 200)}
           placeholder="you@restaurant.com"
           className="w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
         />

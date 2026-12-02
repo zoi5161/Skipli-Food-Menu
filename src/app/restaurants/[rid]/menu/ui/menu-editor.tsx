@@ -10,7 +10,7 @@ import { CategoriesTab } from "./categories-tab";
 import { CategoryDialog } from "./category-dialog";
 import { ItemDialog } from "./item-dialog";
 import { ItemsTab } from "./items-tab";
-import { HistoryTab, type SnapshotRow } from "./history-tab";
+import { HistoryTab, type PriceRow, type SnapshotRow } from "./history-tab";
 import { ScanMenuButton, ScanMenuDialog, type ReadyJob } from "./scan-menu";
 import { AllergensTab, ExtrasTab } from "./simple-list-tab";
 import { SuggestTagsButton } from "./tag-suggest";
@@ -20,12 +20,14 @@ export function MenuEditor({
   data,
   tab,
   history = [],
+  prices = [],
   readyJobs = [],
   review = null,
 }: {
   data: MenuData;
   tab: MenuTab;
   history?: SnapshotRow[];
+  prices?: PriceRow[];
   readyJobs?: { id: string; fileName: string; dishes: number }[];
   review?: ReadyJob | null;
 }) {
@@ -52,8 +54,14 @@ export function MenuEditor({
             <div className="flex flex-wrap gap-2">
               {tab === "items" && items.length > 0 && <SuggestTagsButton />}
               <ScanMenuButton current={current} variant={hasCategories ? "secondary" : "primary"} />
-              <Button onClick={() => setAdding(true)} className="px-4 py-2.5 sm:px-5" variant={hasCategories ? "primary" : "secondary"}>
-                {tab === "items" && hasCategories ? "Add an item" : "Add a category"}
+              <Button
+                onClick={() => setAdding(true)}
+                className="px-4 py-2.5 sm:px-5"
+                variant={hasCategories ? "primary" : "secondary"}
+                aria-label={tab === "items" && hasCategories ? "Add an item" : "Add a category"}
+              >
+                <span className="sm:hidden">{tab === "items" && hasCategories ? "Add item" : "Add category"}</span>
+                <span className="hidden sm:inline">{tab === "items" && hasCategories ? "Add an item" : "Add a category"}</span>
               </Button>
             </div>
           )}
@@ -97,7 +105,7 @@ export function MenuEditor({
         {tab === "categories" && <CategoriesTab data={data} />}
         {tab === "extras" && <ExtrasTab data={data} />}
         {tab === "allergens" && <AllergensTab data={data} />}
-        {tab === "history" && <HistoryTab rows={history} currency={data.restaurant.currency} />}
+        {tab === "history" && <HistoryTab rows={history} prices={prices} currency={data.restaurant.currency} />}
 
         {review && (
           <ScanMenuDialog key={review.id} current={current} job={review} onClose={closeReview} />

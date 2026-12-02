@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, useState, useTransition } from "react";
 import { Spinner } from "@/components/page-loading";
-import { readRestaurantCsv, type CsvResult } from "@/lib/studio/restaurant-csv";
+import { duplicateKey, readRestaurantCsv, type CsvResult } from "@/lib/studio/restaurant-csv";
 import { US_TIME_ZONES } from "@/lib/timezones";
 import { importRestaurants, type ImportResult } from "../actions";
 
@@ -18,12 +18,13 @@ const SAMPLE = [
 
 const zoneShort = (id: string) => US_TIME_ZONES.find((z) => z.id === id)?.label.split(" ")[0] ?? id;
 
-export function ImportCsv() {
+export function ImportCsv({ existingKeys }: { existingKeys: string[] }) {
   const inputId = useId();
   const [fileName, setFileName] = useState("");
   const [result, setResult] = useState<CsvResult | null>(null);
   const [done, setDone] = useState<ImportResult | null>(null);
   const [pending, start] = useTransition();
+  const [added, setAdded] = useState<string[]>([]); // quán vừa nhập trong lần này
 
   async function pick(file: File | undefined) {
     setDone(null);
@@ -37,14 +38,36 @@ export function ImportCsv() {
     setResult(readRestaurantCsv(await file.text()));
   }
 
-  const good = result?.rows.filter((r) => r.input) ?? [];
-  const bad = result?.rows.filter((r) => !r.input) ?? [];
+  // Trạng thái từng dòng: lỗi, đã có trong Studio, trùng dòng trước trong file, hoặc sẵn sàng
+  const known = new Set([...existingKeys, ...added]);
+  const firstRow = new Map<string, number>();
+  const status = new Map<number, { kind: "ready" | "bad" | "skip"; text: string }>();
+  for (const r of result?.rows ?? []) {
+    if (!r.input) {
+      status.set(r.line, { kind: "bad", text: r.errors.join(". ") });
+      continue;
+    }
+    const key = duplicateKey(r.input.name, r.input.city);
+    if (known.has(key)) status.set(r.line, { kind: "skip", text: "Already in Studio" });
+    else if (firstRow.has(key)) status.set(r.line, { kind: "skip", text: `Same as row ${firstRow.get(key)}` });
+    else {
+      firstRow.set(key, r.line);
+      status.set(r.line, { kind: "ready", text: "Ready" });
+    }
+  }
+  const rows = result?.rows ?? [];
+  const good = rows.filter((r) => status.get(r.line)?.kind === "ready");
+  const bad = rows.filter((r) => status.get(r.line)?.kind === "bad");
+  const skip = rows.filter((r) => status.get(r.line)?.kind === "skip");
 
   function submit() {
     start(async () => {
       const r = await importRestaurants(good.map((g) => ({ line: g.line, input: g.input }))).catch(() => ({ ok: false as const, error: "Could not import. Check your connection and try again." }));
       setDone(r);
-      if (r.ok) setResult(null);
+      if (r.ok) {
+        setAdded((a) => [...a, ...good.map((g) => duplicateKey(g.input!.name, g.input!.city))]);
+        setResult(null);
+      }
     });
   }
 
@@ -91,7 +114,7 @@ export function ImportCsv() {
             <>
               <p className="font-semibold">
                 Imported {done.created} {done.created === 1 ? "restaurant" : "restaurants"}.
-                {done.skipped.length > 0 && ` Skipped ${done.skipped.length} already in the list.`}
+                {done.skipped.length > 0 && ` Skipped ${done.skipped.length} already in Studio.`}
               </p>
               {done.skipped.length > 0 && <p className="mt-1">Skipped: {done.skipped.map((s) => `${s.name} (row ${s.line})`).join(", ")}</p>}
               <Link href="/restaurants" className="mt-1 inline-block font-semibold underline">
@@ -120,6 +143,11 @@ export function ImportCsv() {
                   , <b className="text-red-700">{bad.length}</b> with problems (left out)
                 </>
               )}
+              {skip.length > 0 && (
+                <>
+                  , <b className="text-amber-700">{skip.length}</b> already added (skipped)
+                </>
+              )}
               .{result.unknownColumns.length > 0 && <span className="text-neutral-500"> Ignored columns: {result.unknownColumns.join(", ")}.</span>}
             </p>
             <button
@@ -146,7 +174,7 @@ export function ImportCsv() {
               </thead>
               <tbody className="divide-y divide-neutral-100">
                 {result.rows.map((r) => (
-                  <tr key={r.line} className={r.input ? "" : "bg-red-50/60"}>
+                  <tr key={r.line} className={status.get(r.line)?.kind === "bad" ? "bg-red-50/60" : status.get(r.line)?.kind === "skip" ? "bg-amber-50/60" : ""}>
                     <td className="px-3 py-2 text-neutral-500 tabular-nums">{r.line}</td>
                     <td className="px-3 py-2 font-medium">{r.input?.name ?? r.raw.name ?? ""}</td>
                     <td className="px-3 py-2 text-neutral-600">
@@ -154,7 +182,7 @@ export function ImportCsv() {
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap text-neutral-600">{r.input?.phone ?? r.raw.phone}</td>
                     <td className="px-3 py-2 whitespace-nowrap text-neutral-600">{r.input ? zoneShort(r.input.timeZone) : r.raw.timeZone}</td>
-                    <td className="px-3 py-2">{r.input ? <span className="text-green-700">Ready</span> : <span className="text-red-700">{r.errors.join(". ")}</span>}</td>
+                    <td className={`px-3 py-2 ${{ ready: "text-green-700", bad: "text-red-700", skip: "text-amber-800" }[status.get(r.line)?.kind ?? "ready"]}`}>{status.get(r.line)?.text}</td>
                   </tr>
                 ))}
               </tbody>

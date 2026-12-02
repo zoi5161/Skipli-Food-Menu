@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button, Dialog, cx, inputClass, useToast } from "@/components/ui";
 import { compareDish, currentIndex, priceWarning, removedDishes, type DishChange, type PricedDish } from "@/lib/menu/compare";
 import { centsToInput, formatPrice, parsePriceInput, selectionLabel, type OptionGroupValue } from "@/lib/menu/format";
@@ -67,16 +67,67 @@ const CHANGE_CHIP: Record<DishChange["kind"], string> = {
 /** Món đang có trong menu (để so sánh khi duyệt). */
 export type CurrentMenu = { categories: string[]; dishes: PricedDish[]; currency: string };
 
+/** Menu còn trống: khung lớn để kéo thả file menu (PDF, ảnh, JSON Woflow) hoặc bấm để chọn. */
+export function UploadDropZone({ current }: { current: CurrentMenu }) {
+  const inputId = useId();
+  const [files, setFiles] = useState<File[] | null>(null);
+  const [dragging, setDragging] = useState(false);
+  return (
+    <>
+      <label
+        htmlFor={inputId}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          if (e.dataTransfer.files.length) setFiles(Array.from(e.dataTransfer.files));
+        }}
+        className={cx(
+          "flex cursor-pointer flex-col items-center gap-2 rounded-3xl border-2 border-dashed bg-white px-6 py-12 text-center transition",
+          dragging ? "border-brand bg-brand-soft" : "border-neutral-300 hover:border-brand",
+        )}
+      >
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-brand" aria-hidden>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 16V4M7 9l5-5 5 5M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+          </svg>
+        </span>
+        <span className="text-lg font-semibold">Drop the menu file here</span>
+        <span className="max-w-md text-sm text-neutral-600">PDF, photos or a Woflow JSON file. The AI reads the dishes and prices, then you check them before anything is saved.</span>
+        <span className="mt-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white">Choose files</span>
+      </label>
+      <input
+        id={inputId}
+        type="file"
+        accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/*,application/json,.json"
+        multiple
+        className="sr-only"
+        aria-label="Menu file"
+        onChange={(e) => {
+          if (e.target.files?.length) setFiles(Array.from(e.target.files));
+          e.target.value = "";
+        }}
+      />
+      {files && <ScanMenuDialog current={current} initialFiles={files} onClose={() => setFiles(null)} />}
+    </>
+  );
+}
+
 export function ScanMenuButton({ current, variant = "secondary" }: { current: CurrentMenu; variant?: "primary" | "secondary" }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant={variant} onClick={() => setOpen(true)} className="gap-2 px-4 py-2.5 sm:px-5">
+      <Button variant={variant} onClick={() => setOpen(true)} className="gap-2 px-4 py-2.5 sm:px-5" aria-label="Upload menu">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M3 8a2 2 0 012-2h2l1.5-2h7L17 6h2a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
           <circle cx="12" cy="13" r="3.5" />
         </svg>
-        Upload menu
+        <span className="sm:hidden">Upload</span>
+        <span className="hidden sm:inline">Upload menu</span>
       </Button>
       {open && <ScanMenuDialog current={current} onClose={() => setOpen(false)} />}
     </>
@@ -84,16 +135,21 @@ export function ScanMenuButton({ current, variant = "secondary" }: { current: Cu
 }
 
 /** Một file ở trang Bulk upload đã được AI đọc xong: mở thẳng bước xem lại. */
-export type ReadyJob = { id: string; fileName: string; result: ReadResult };
+export type ReadyJob = { id: string; fileName: string; mime?: string; result: ReadResult };
+
+/** File gốc hiện cạnh danh sách món khi duyệt (PDF hoặc ảnh). */
+type SourceFile = { name: string; url: string; kind: "pdf" | "image" };
 
 export function ScanMenuDialog({
   current,
   job,
   onClose,
   onSaved,
+  initialFiles,
 }: {
   current: CurrentMenu;
   job?: ReadyJob;
+  initialFiles?: File[];
   onClose: () => void;
   onSaved?: () => void;
 }) {
@@ -111,18 +167,45 @@ export function ScanMenuDialog({
   const existing = new Set(current.categories.map((n) => n.trim().toLowerCase()));
   const dishCount = current.dishes.length;
   const [changesOnly, setChangesOnly] = useState(false);
+  // File gốc để so khi duyệt: file vừa chọn (link tạm trên trình duyệt) hoặc file của lần Bulk upload
+  const [sources, setSources] = useState<SourceFile[]>(() =>
+    job?.mime && (job.mime === "application/pdf" || job.mime.startsWith("image/"))
+      ? [{ name: job.fileName, url: `${restaurantPath(rid, "menu")}/file?job=${encodeURIComponent(job.id)}`, kind: job.mime === "application/pdf" ? "pdf" : "image" }]
+      : [],
+  );
+  useEffect(
+    () => () => {
+      for (const f of sources) if (f.url.startsWith("blob:")) URL.revokeObjectURL(f.url);
+    },
+    [sources],
+  );
 
   function close() {
     abort.current?.abort();
     onClose();
   }
 
-  async function read(files: FileList | null) {
+  // File kéo thả vào khung "menu trống": đọc ngay khi mở hộp thoại
+  const started = useRef(false);
+  useEffect(() => {
+    if (initialFiles?.length && !started.current) {
+      started.current = true;
+      void read(initialFiles);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy một lần khi mở
+  }, []);
+
+  async function read(files: FileList | File[] | null) {
     if (!files?.length) return;
     const list = Array.from(files).slice(0, MAX_PHOTOS);
     if (files.length > MAX_PHOTOS) toast(`Reading the first ${MAX_PHOTOS} files`, "error");
     abort.current = new AbortController();
     setError(null);
+    setSources(
+      list
+        .filter((f) => isPdfFile(f) || f.type.startsWith("image/"))
+        .map((f) => ({ name: f.name, url: URL.createObjectURL(f), kind: isPdfFile(f) ? ("pdf" as const) : ("image" as const) })),
+    );
     setStep("reading");
     setProgress({ done: 0, total: list.length });
     let acc: DraftCategory[] = [];
@@ -237,14 +320,14 @@ export function ScanMenuDialog({
   return (
     <Dialog
       open
-      size={step === "review" ? "lg" : "md"}
+      size={step === "review" ? (sources.length ? "xl" : "lg") : "md"}
       onClose={close}
       title={step === "review" ? "Check the dishes before adding" : "Upload menu"}
       footer={
         step === "review" ? (
           <>
             {!job && (
-              <Button variant="secondary" onClick={() => (setStep("pick"), setDraft([]))} disabled={saving} className="whitespace-nowrap">
+              <Button variant="secondary" onClick={() => (setStep("pick"), setDraft([]), setSources([]))} disabled={saving} className="whitespace-nowrap">
                 Rescan
               </Button>
             )}
@@ -296,6 +379,8 @@ export function ScanMenuDialog({
       )}
 
       {step === "review" && (
+        <div className={cx(sources.length > 0 && "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-6")}>
+        {sources.length > 0 && <SourcePane files={sources} />}
         <div className="space-y-5">
           {job && <p className="text-sm font-medium text-neutral-800">From {job.fileName}</p>}
           {dishCount > 0 && (
@@ -373,10 +458,10 @@ export function ScanMenuDialog({
                       <li key={it.key} className={cx("flex gap-3 px-4 py-3", !it.include && "opacity-50", warn && "bg-amber-50")}>
                         <input type="checkbox" checked={it.include} onChange={(e) => editItem(c.key, it.key, { include: e.target.checked })} aria-label={`Add ${it.name}`} className="mt-3 h-4 w-4 accent-brand" />
                         <div className="min-w-0 flex-1 space-y-2">
-                          <div className="flex gap-2">
+                          <div className="flex flex-col gap-2 sm:flex-row">
                             <input aria-label="Dish name" className={cx(inputClass, "min-w-0 flex-1", !it.name.trim() && "border-red-400")} value={it.name} onChange={(e) => editItem(c.key, it.key, { name: e.target.value })} maxLength={120} />
                             {it.variants.length === 0 && (
-                              <div className="relative w-28 shrink-0">
+                              <div className="relative w-36 shrink-0 sm:w-28">
                                 <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-neutral-400">$</span>
                                 <input
                                   aria-label={`Price of ${it.name}`}
@@ -458,7 +543,64 @@ export function ScanMenuDialog({
           {invalid && <p className="text-sm text-red-600">Fix the boxes marked in red: every dish needs a name, and prices look like 12 or 12.50.</p>}
           <p className="text-xs text-neutral-500">Photos, dietary tags and allergens can be added to each dish afterwards.</p>
         </div>
+        </div>
       )}
     </Dialog>
+  );
+}
+
+/**
+ * File gốc cạnh danh sách món (màn hình duyệt), để so tên và giá mà không phải mở file riêng.
+ * Máy tính: cột trái, đứng yên khi cuộn danh sách món. Điện thoại: bấm "Show original file" để mở / đóng.
+ */
+function SourcePane({ files }: { files: SourceFile[] }) {
+  const [index, setIndex] = useState(0);
+  const [open, setOpen] = useState(false);
+  const file = files[Math.min(index, files.length - 1)];
+  return (
+    <section aria-label="Original menu file" className="mb-5 lg:sticky lg:top-0 lg:mb-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="rounded-full border border-neutral-300 bg-white px-3.5 py-1.5 text-sm font-semibold hover:bg-neutral-50 lg:hidden"
+        >
+          {open ? "Hide original file" : "Show original file"}
+        </button>
+        <p className="hidden text-sm font-semibold text-neutral-700 lg:block">Original file</p>
+        {files.length > 1 && (
+          <div className="flex flex-wrap gap-1" role="tablist" aria-label="Files">
+            {files.map((f, i) => (
+              <button
+                key={f.url}
+                type="button"
+                role="tab"
+                aria-selected={i === index}
+                onClick={() => setIndex(i)}
+                title={f.name}
+                className={cx("rounded-full px-2.5 py-1 text-xs font-semibold", i === index ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200")}
+              >
+                File {i + 1}
+              </button>
+            ))}
+          </div>
+        )}
+        <a href={file.url} target="_blank" rel="noreferrer" className="ml-auto text-sm font-semibold text-brand">
+          Open in new tab
+        </a>
+      </div>
+      <div className={cx("mt-2 overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-100", open ? "block" : "hidden lg:block")}>
+        {file.kind === "pdf" ? (
+          <iframe key={file.url} src={file.url} title={`Original file: ${file.name}`} className="h-[65dvh] w-full lg:h-[calc(100dvh-15rem)]" />
+        ) : (
+          <div className="h-[65dvh] overflow-auto lg:h-[calc(100dvh-15rem)]">
+            {/* eslint-disable-next-line @next/next/no-img-element -- ảnh menu gốc, link tạm trên trình duyệt */}
+            <img key={file.url} src={file.url} alt={`Original file: ${file.name}`} className="w-full" />
+          </div>
+        )}
+      </div>
+      <p className="mt-1 truncate text-xs text-neutral-500">{file.name}</p>
+    </section>
   );
 }

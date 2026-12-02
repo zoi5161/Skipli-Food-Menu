@@ -107,8 +107,8 @@ export function Dialog({
   title: string;
   children: ReactNode;
   footer?: ReactNode;
-  /** "lg" cho nội dung rộng (ví dụ xem lại menu đọc từ ảnh). */
-  size?: "md" | "lg";
+  /** "lg" cho nội dung rộng (ví dụ xem lại menu đọc từ ảnh); "xl" cho hai cột (file gốc + danh sách món). */
+  size?: "md" | "lg" | "xl";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -128,7 +128,7 @@ export function Dialog({
       onClick={(e) => {
         if (e.target === ref.current) onClose(); // bấm ra ngoài để đóng
       }}
-      className={`m-auto ${size === "lg" ? "w-[min(100vw-1.5rem,48rem)]" : "w-[min(100vw-1.5rem,36rem)]"} max-h-[calc(100dvh-1.5rem)] overflow-hidden rounded-3xl bg-white p-0 text-neutral-900 shadow-xl`}
+      className={`m-auto ${size === "xl" ? "w-[min(100vw-1.5rem,84rem)]" : size === "lg" ? "w-[min(100vw-1.5rem,48rem)]" : "w-[min(100vw-1.5rem,36rem)]"} max-h-[calc(100dvh-1.5rem)] overflow-hidden rounded-3xl bg-white p-0 text-neutral-900 shadow-xl`}
     >
       {open && (
         <div className="flex max-h-[calc(100dvh-1.5rem)] flex-col">

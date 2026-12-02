@@ -135,6 +135,7 @@ model Restaurant {
   menuReads  AiMenuRead[]
   snapshots  MenuSnapshot[]
   menuJobs   MenuJob[]
+  priceChanges PriceChange[]
 
   @@index([ownerId])
 }
@@ -360,6 +361,24 @@ model AiMenuRead {
 
 /// Bản lưu menu cũ (tab History): lưu trước mỗi lần thêm món từ file, thay cả menu, hoặc khôi phục.
 /// `data` = toàn bộ danh mục và món lúc đó (xem MenuDoc trong src/lib/menu/history.ts). Giữ 30 bản mới nhất mỗi quán.
+/// Một lần đổi giá của một món (hoặc một cỡ của món): sửa nhanh, sửa trong hộp thoại, thay cả menu, khôi phục.
+/// Không nối khóa ngoại với món: món bị xóa thì dòng nhật ký vẫn giữ tên món.
+model PriceChange {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  itemId       String?
+  itemName     String
+  sizeName     String? // null = giá chính của món
+  oldCents     Int? // null = trước đó chưa có giá / chưa có cỡ này
+  newCents     Int? // null = bỏ giá / bỏ cỡ này
+  source       String // "edit" | "quick" | "replace" | "restore"
+  byEmail      String?
+  createdAt    DateTime   @default(now())
+
+  @@index([restaurantId, createdAt])
+}
+
 model MenuSnapshot {
   id             String     @id @default(cuid())
   restaurantId   String

@@ -7,7 +7,8 @@
 
 import { after } from "next/server";
 import { expireRestaurantCache } from "@/lib/menu/expire";
-import { takeSnapshot, replaceMenu } from "@/lib/menu/history";
+import { readMenuDoc, replaceMenu, takeSnapshot } from "@/lib/menu/history";
+import { logPriceChanges, menuPriceDiff, priceDiff } from "@/lib/menu/price-log";
 import { optionGroupsInput, writeOptionGroups } from "@/lib/menu/options";
 import { removeJobFile } from "@/lib/menu/jobs";
 import { z } from "zod";
@@ -157,7 +158,7 @@ const itemInput = z.object({
 
 export async function saveItem(input: z.input<typeof itemInput>): Promise<ActionResult> {
   try {
-    const { restaurant } = await requireRestaurant();
+    const { restaurant, user } = await requireRestaurant();
     const data = itemInput.parse(input);
     if (data.variants.length === 1) throw new Error("USER:Add at least 2 sizes, or remove sizes and use one price");
     if (new Set(data.variants.map((v) => v.name.toLowerCase())).size !== data.variants.length) throw new Error("USER:Each size needs a different name");
@@ -188,9 +189,13 @@ export async function saveItem(input: z.input<typeof itemInput>): Promise<Action
     const groups = data.optionGroups;
     if (data.id) {
       await assertOwned("menuItem", restaurant.id, [data.id]);
-      const current = await db.menuItem.findUniqueOrThrow({ where: { id: data.id }, select: { categoryId: true } });
+      const current = await db.menuItem.findUniqueOrThrow({
+        where: { id: data.id },
+        select: { categoryId: true, name: true, priceCents: true, variants: { orderBy: { position: "asc" }, select: { name: true, priceCents: true } } },
+      });
       const movedCategory = current.categoryId !== data.categoryId;
       const position = movedCategory ? await nextItemPosition(data.categoryId) : undefined;
+      const priceRows = [{ itemId: data.id, itemName: data.name, deltas: priceDiff(current, { name: data.name, priceCents, variants }) }];
       await db.$transaction([
         db.menuItem.update({
           where: { id: data.id },
@@ -202,6 +207,7 @@ export async function saveItem(input: z.input<typeof itemInput>): Promise<Action
         db.itemVariant.createMany({ data: variants.map((v) => ({ ...v, itemId: data.id! })) }),
         db.menuItemExtra.createMany({ data: extraIds.map((extraId) => ({ itemId: data.id!, extraId })) }),
         db.menuItemAllergen.createMany({ data: allergenIds.map((allergenId) => ({ itemId: data.id!, allergenId })) }),
+        ...(priceRows[0].deltas.length ? [db.priceChange.createMany({ data: priceRows[0].deltas.map((d) => ({ restaurantId: restaurant.id, itemId: data.id!, itemName: data.name, ...d, source: "edit", byEmail: user.email })) })] : []),
       ]);
       savedId = data.id;
       if (groups) await db.$transaction((tx) => writeOptionGroups(tx, savedId, groups));
@@ -235,11 +241,15 @@ async function nextItemPosition(categoryId: string) {
 /** Sửa nhanh giá ngay trong danh sách (dùng nhiều trên điện thoại). */
 export async function setItemPrice(itemId: string, price: string): Promise<ActionResult> {
   try {
-    const { restaurant } = await requireRestaurant();
+    const { restaurant, user } = await requireRestaurant();
     await assertOwned("menuItem", restaurant.id, [id.parse(itemId)]);
     if (await db.itemVariant.count({ where: { itemId } })) throw new Error("USER:This item has sizes. Open it to change each price.");
     const priceCents = priceOrThrow(z.string().max(20).parse(price));
-    await db.menuItem.update({ where: { id: itemId }, data: { priceCents } });
+    const before = await db.menuItem.findUniqueOrThrow({ where: { id: itemId }, select: { name: true, priceCents: true } });
+    await db.$transaction(async (tx) => {
+      await tx.menuItem.update({ where: { id: itemId }, data: { priceCents } });
+      await logPriceChanges(tx, restaurant.id, [{ itemId, itemName: before.name, deltas: priceDiff({ ...before, variants: [] }, { ...before, priceCents, variants: [] }) }], "quick", user.email);
+    });
     expireRestaurantCache(restaurant);
     return { ok: true };
   } catch (e) {
@@ -464,7 +474,9 @@ export async function importMenu(input: z.input<typeof importInput>): Promise<Ac
           const before = await tx.category.count({ where: { restaurantId: restaurant.id } });
           // Món không có nhóm tùy chọn trong file mới: giữ nhóm đang có (AI có thể bỏ sót)
           const categories = data.categories.map((c) => ({ ...c, items: c.items.map((it) => ({ ...it, optionGroups: it.optionGroups.length ? it.optionGroups : undefined })) }));
+          const beforeDoc = await readMenuDoc(tx, restaurant.id);
           await replaceMenu(tx, restaurant.id, { version: 1, categories });
+          await logPriceChanges(tx, restaurant.id, menuPriceDiff(beforeDoc, await readMenuDoc(tx, restaurant.id)), "replace", user.email);
           return { added: total, newCategories: Math.max(0, data.categories.length - before) };
         }
 

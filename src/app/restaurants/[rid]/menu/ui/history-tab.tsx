@@ -12,38 +12,114 @@ import { getSnapshot, restoreSnapshot } from "../history-actions";
 
 export type SnapshotRow = { id: string; when: string; note: string | null; itemCount: number; categoryCount: number; by: string | null };
 
-export function HistoryTab({ rows, currency }: { rows: SnapshotRow[]; currency: string }) {
-  const [open, setOpen] = useState<SnapshotRow | null>(null);
-  if (rows.length === 0) {
-    return (
-      <div className="rounded-3xl border border-dashed border-neutral-300 bg-white p-8 text-center text-neutral-600">
-        <p className="text-lg font-semibold text-neutral-900">No saved versions yet</p>
-        <p className="mx-auto mt-1 max-w-md">Every time you add dishes from a file, replace the menu or restore a version, the menu before the change is saved here.</p>
-      </div>
-    );
-  }
+export type PriceRow = { id: string; when: string; item: string; size: string | null; oldCents: number | null; newCents: number | null; source: string; by: string | null };
+
+const SOURCE_LABEL: Record<string, string> = { edit: "Edited dish", quick: "Quick edit", replace: "Replaced menu", restore: "Restored version" };
+
+export function HistoryTab({ rows, prices, currency }: { rows: SnapshotRow[]; prices: PriceRow[]; currency: string }) {
   return (
-    <>
-      <p className="text-sm text-neutral-600">Saved automatically before each upload, replace or restore. The latest {rows.length} versions are kept.</p>
-      <ul className="divide-y divide-neutral-100 overflow-hidden rounded-2xl border border-neutral-200 bg-white" aria-label="Saved versions">
-        {rows.map((r) => (
-          <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold">{r.when}</p>
-              <p className="text-sm text-neutral-500">
-                {r.itemCount} {r.itemCount === 1 ? "dish" : "dishes"} in {r.categoryCount} {r.categoryCount === 1 ? "category" : "categories"}
-                {r.note ? ` · ${r.note}` : ""}
-                {r.by ? ` · ${r.by}` : ""}
-              </p>
-            </div>
-            <Button variant="secondary" onClick={() => setOpen(r)} aria-label={`View version from ${r.when}`}>
-              View
-            </Button>
-          </li>
-        ))}
-      </ul>
+    <div className="space-y-8">
+      <PriceLog rows={prices} currency={currency} />
+      <Versions rows={rows} currency={currency} />
+    </div>
+  );
+}
+
+/** Nhật ký đổi giá: ai đổi giá món nào, từ bao nhiêu sang bao nhiêu (mới nhất trước). */
+function PriceLog({ rows, currency }: { rows: PriceRow[]; currency: string }) {
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const shown = q ? rows.filter((r) => r.item.toLowerCase().includes(q) || (r.by ?? "").toLowerCase().includes(q)) : rows;
+  const money = (c: number | null) => (c === null ? "none" : formatPrice(c, currency));
+  return (
+    <section aria-labelledby="price-log-title" className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="price-log-title" className="text-lg font-semibold">
+            Price changes
+          </h2>
+          <p className="text-sm text-neutral-600">Every price change on this menu: who changed it, when, and from what to what.</p>
+        </div>
+        {rows.length > 5 && (
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Find a dish or person"
+            aria-label="Find a price change"
+            className="w-full rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 sm:w-64"
+          />
+        )}
+      </div>
+      {rows.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-neutral-300 bg-white px-4 py-6 text-center text-sm text-neutral-600">No price changes yet. When someone changes a price, it shows up here.</p>
+      ) : (
+        <ul className="divide-y divide-neutral-100 overflow-hidden rounded-2xl border border-neutral-200 bg-white" aria-label="Price changes">
+          {shown.map((r) => {
+            const up = r.oldCents !== null && r.newCents !== null && r.newCents > r.oldCents;
+            const down = r.oldCents !== null && r.newCents !== null && r.newCents < r.oldCents;
+            return (
+              <li key={r.id} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">
+                    {r.item}
+                    {r.size && <span className="text-neutral-500"> · {r.size}</span>}
+                  </p>
+                  <p className="text-xs text-neutral-500">
+                    {r.when} · {SOURCE_LABEL[r.source] ?? r.source}
+                    {r.by ? ` · ${r.by}` : ""}
+                  </p>
+                </div>
+                <p className="flex items-center gap-2 text-sm tabular-nums">
+                  <span className="text-neutral-500 line-through decoration-neutral-300">{money(r.oldCents)}</span>
+                  <span aria-hidden>→</span>
+                  <span className={up ? "font-semibold text-red-700" : down ? "font-semibold text-green-700" : "font-semibold"}>{money(r.newCents)}</span>
+                </p>
+              </li>
+            );
+          })}
+          {shown.length === 0 && <li className="px-4 py-4 text-center text-sm text-neutral-500">No change matches “{query}”.</li>}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Versions({ rows, currency }: { rows: SnapshotRow[]; currency: string }) {
+  const [open, setOpen] = useState<SnapshotRow | null>(null);
+  return (
+    <section aria-labelledby="versions-title" className="space-y-3">
+      <div>
+        <h2 id="versions-title" className="text-lg font-semibold">
+          Saved versions
+        </h2>
+        <p className="text-sm text-neutral-600">
+          {rows.length ? `Saved automatically before each upload, replace or restore. The latest ${rows.length} versions are kept.` : "Every time you add dishes from a file, replace the menu or restore a version, the menu before the change is saved here."}
+        </p>
+      </div>
+      {rows.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-neutral-300 bg-white px-4 py-6 text-center text-sm text-neutral-600">No saved versions yet</p>
+      ) : (
+        <ul className="divide-y divide-neutral-100 overflow-hidden rounded-2xl border border-neutral-200 bg-white" aria-label="Saved versions">
+          {rows.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{r.when}</p>
+                <p className="text-sm text-neutral-500">
+                  {r.itemCount} {r.itemCount === 1 ? "dish" : "dishes"} in {r.categoryCount} {r.categoryCount === 1 ? "category" : "categories"}
+                  {r.note ? ` · ${r.note}` : ""}
+                  {r.by ? ` · ${r.by}` : ""}
+                </p>
+              </div>
+              <Button variant="secondary" onClick={() => setOpen(r)} aria-label={`View version from ${r.when}`}>
+                View
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
       {open && <SnapshotDialog row={open} currency={currency} onClose={() => setOpen(null)} />}
-    </>
+    </section>
   );
 }
 

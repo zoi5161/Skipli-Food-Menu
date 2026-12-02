@@ -112,6 +112,13 @@ test("bulk upload: gợi ý quán theo tên file, AI đọc phía sau, duyệt r
   await page.getByRole("region", { name: "Uploads ready to review" }).getByRole("link", { name: "Review" }).click();
   const review = page.getByRole("dialog", { name: "Check the dishes before adding" });
   await expect(review.getByText(`From sunny-side-pizzeria-${t}-menu.pdf`)).toBeVisible();
+  // File gốc của lần upload hiện cạnh danh sách món, chỉ người được làm quán mới tải được
+  const pane = review.getByRole("region", { name: "Original menu file" });
+  await expect(pane).toContainText(`sunny-side-pizzeria-${t}-menu.pdf`);
+  const src = await pane.locator("iframe").getAttribute("src");
+  const file = await page.request.get(src!);
+  expect(file.status()).toBe(200);
+  expect(file.headers()["content-type"]).toBe("application/pdf");
   await review.getByRole("button", { name: /^Add \d+ dishes$/ }).click();
   await expectToast(page, /Added \d+ dishes/);
   await expect(page.getByRole("region", { name: "Uploads ready to review" })).toHaveCount(0, { timeout: 15_000 });
@@ -126,5 +133,5 @@ test("bulk upload: gợi ý quán theo tên file, AI đọc phía sau, duyệt r
 test("không phải nhân viên thì không vào được Bulk upload", async ({ page }) => {
   await signIn(page, `e2e-owner-${Date.now()}@example.com`);
   await page.goto("/restaurants/bulk");
-  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await expect(page.getByText("We couldn’t find that page")).toBeVisible();
 });

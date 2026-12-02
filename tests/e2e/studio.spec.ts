@@ -82,11 +82,51 @@ test("nhập CSV: xem trước, dòng lỗi bị bỏ, quán trùng không nhậ
     { name: `Beta Noodles ${t}, Inc`, timeZone: "America/Los_Angeles", addressLine: "2 Pier St, Unit 3" },
   ]);
 
-  // Nhập lại cùng file: không tạo trùng
-  await page.getByLabel("CSV file").setInputFiles({ name: "list.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await page.getByRole("button", { name: "Import 2 restaurants" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Imported" })).toContainText("Imported 0 restaurants. Skipped 2 already in the list.");
-  expect((await query(`select id from "Restaurant" where name like $1`, [`%${t}%`])).length).toBe(2);
+  // Nhập lại cùng file (thêm một dòng trùng trong file): xem trước báo rõ, không tạo trùng
+  const again = csv + `\nGamma Cafe ${t},,Reno,NV,\nGamma Cafe ${t},,Reno,NV,`;
+  await page.getByLabel("CSV file").setInputFiles({ name: "list.csv", mimeType: "text/csv", buffer: Buffer.from(again) });
+  await expect(preview.getByText("Already in Studio")).toHaveCount(2);
+  await expect(preview.getByText("Same as row 5")).toBeVisible();
+  await expect(preview.getByText("already added (skipped)")).toContainText("3");
+  await preview.getByRole("button", { name: "Import 1 restaurant" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Imported" })).toContainText("Imported 1 restaurant.");
+  expect((await query(`select id from "Restaurant" where name like $1`, [`%${t}%`])).length).toBe(3);
+});
+
+test("thêm quán trùng tên và thành phố: báo đã có, mở quán cũ hoặc vẫn thêm", async ({ page }) => {
+  await signIn(page, staffEmail());
+  const name = `Dup Diner ${tag()}`;
+  const add = async () => {
+    const form = page.getByRole("form", { name: "Add a restaurant" });
+    await form.getByPlaceholder("Restaurant name").fill(name);
+    await form.getByPlaceholder("City (optional)").fill("Boise");
+    await form.getByRole("button", { name: "Add" }).click();
+  };
+  await page.goto("/restaurants");
+  await add();
+  await expect(page).toHaveURL(/\/menu$/);
+  const first = new URL(page.url()).pathname.split("/")[2];
+  await page.goto("/restaurants");
+  await add();
+  const warn = page.getByRole("alert").filter({ hasText: "already in Studio" });
+  await expect(warn).toBeVisible();
+  await expect(page.getByPlaceholder("Restaurant name")).toHaveValue(name); // ô nhập giữ nguyên
+  await warn.getByRole("link", { name: "Open it" }).click();
+  await expect(page).toHaveURL(new RegExp(`/restaurants/${first}/menu$`));
+  await page.goto("/restaurants");
+  await add();
+  await page.getByRole("alert").getByRole("button", { name: "Add anyway" }).click();
+  await expect(page).toHaveURL(/\/menu$/);
+  expect(new URL(page.url()).pathname.split("/")[2]).not.toBe(first);
+  expect((await query(`select id from "Restaurant" where name = $1`, [name])).length).toBe(2);
+});
+
+test("link quán sai: trang lỗi có nút quay lại", async ({ page }) => {
+  await signIn(page, staffEmail());
+  await page.goto("/restaurants/not-a-real-id/menu");
+  await expect(page.getByRole("heading", { name: "We couldn’t find that page" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to restaurants" }).click();
+  await expect(page).toHaveURL(/\/restaurants$/);
 });
 
 test("mở hai quán ở hai tab: lưu ở tab nào thì đổi đúng quán đó", async ({ page, context }) => {
@@ -117,7 +157,7 @@ test("không phải nhân viên: không vào được quán người khác và t
   // Trang được gửi dần (streaming) nên mã trạng thái đã là 200; nội dung là trang "không tìm thấy", không lộ dữ liệu quán
   for (const path of [`/restaurants/${staffRestaurant}`, `/restaurants/${staffRestaurant}/menu`, `/preview/${staffRestaurant}`, "/restaurants/import"]) {
     await owner.goto(path);
-    await expect(owner.getByText("This page could not be found."), path).toBeVisible();
+    await expect(owner.getByText("We couldn’t find that page"), path).toBeVisible();
     await expect(owner.getByText(/Private /), path).toHaveCount(0);
     await expect(owner.getByRole("button", { name: /Import \d/ }), path).toHaveCount(0);
   }

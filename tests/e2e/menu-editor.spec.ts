@@ -29,7 +29,7 @@ test("chủ quán mới: tạo quán, danh mục, món, sửa giá, hết món",
   await page.getByLabel("Restaurant name").fill("Test Kitchen");
   await page.getByRole("button", { name: "Create my menu" }).click();
   await expect(page).toHaveURL(/\/restaurants\/[^/]+\/menu$/);
-  await expect(page.getByText("Start with a category.")).toBeVisible();
+  await expect(page.getByText("Drop the menu file here")).toBeVisible();
 
   // Thêm danh mục có giờ phục vụ (bữa sáng thứ 2–6, 7:00–11:00)
   await page.getByRole("button", { name: "Add a category" }).first().click();
