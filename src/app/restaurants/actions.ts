@@ -7,7 +7,7 @@ import { requireUser, signOut, type CurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isStaff, uniqueSlug } from "@/lib/restaurant";
 import { restaurantPath } from "@/lib/restaurant-path";
-import { MAX_IMPORT_ROWS, duplicateKey, restaurantInput, type RestaurantInput } from "@/lib/studio/restaurant-csv";
+import { MAX_IMPORT_ROWS, duplicateKey, restaurantInput, timeZoneForState, type RestaurantInput } from "@/lib/studio/restaurant-csv";
 
 export async function signOutAction() {
   await signOut();
@@ -24,7 +24,7 @@ const message = (e: unknown) =>
   e instanceof z.ZodError ? (e.issues[0]?.message ?? "Invalid input") : e instanceof Error && e.message.startsWith("USER:") ? e.message.slice(5) : "Could not save. Please try again.";
 
 // Quán mới đứng tên nhân viên tạo ra (sau này có thể chuyển cho chủ quán). Trang khách để tắt cho tới khi có menu.
-async function createOne(ownerId: string, r: RestaurantInput) {
+async function createOne(ownerId: string, r: RestaurantInput, googleMapsUrl: string | null = null) {
   return db.restaurant.create({
     data: {
       ownerId,
@@ -37,6 +37,7 @@ async function createOne(ownerId: string, r: RestaurantInput) {
       phone: r.phone,
       contactEmail: r.contactEmail,
       timeZone: r.timeZone,
+      googleMapsUrl,
       ...(r.website ? { customLinkLabel: "Website", customLinkUrl: r.website } : {}),
     },
     select: { id: true },
@@ -59,12 +60,25 @@ export async function addRestaurant(_prev: AddRestaurantState, form: FormData): 
   const values = { name: String(form.get("name") ?? ""), city: String(form.get("city") ?? ""), region: String(form.get("region") ?? "") };
   try {
     const user = await requireStaff();
-    const input = restaurantInput.parse({ name: form.get("name") ?? "", city: form.get("city") || undefined, region: form.get("region") || undefined });
+    // Chọn một quán gợi ý (OpenStreetMap): các ô ẩn gửi kèm địa chỉ, số điện thoại, website, múi giờ, link Google Maps
+    const extra = (k: string) => String(form.get(k) ?? "").trim() || undefined;
+    const input = restaurantInput.parse({
+      name: form.get("name") ?? "",
+      city: form.get("city") || undefined,
+      region: form.get("region") || undefined,
+      addressLine: extra("addressLine"),
+      postalCode: extra("postalCode"),
+      phone: extra("phone"),
+      website: extra("website"),
+      timeZone: extra("timeZone") ?? timeZoneForState(extra("region")), // không chọn gợi ý: đoán theo bang đã gõ
+    });
+    const maps = extra("googleMapsUrl");
+    const googleMapsUrl = maps && maps.startsWith("https://www.google.com/maps/") && maps.length <= 500 ? maps : null;
     if (form.get("force") !== "1") {
       const dup = await findDuplicate(input);
       if (dup) return { error: "This restaurant is already in Studio.", values, existing: { id: dup.id, name: dup.name, place: [dup.city, dup.region].filter(Boolean).join(", ") } };
     }
-    id = (await createOne(user.id, input)).id;
+    id = (await createOne(user.id, input, googleMapsUrl)).id;
   } catch (e) {
     return { error: message(e), values };
   }

@@ -7,7 +7,7 @@ import { cx } from "@/components/ui";
 import { restaurantPath } from "@/lib/restaurant-path";
 import { bestRestaurant } from "@/lib/studio/match";
 import { MAX_MENU_FILE_MB, isPdfFile, menuFileMime, putFile } from "@/lib/upload-client";
-import { dismissJob, listJobs, queueMenuJob, retryJob, startBulkUpload, type JobRow } from "./actions";
+import { approveJobs, dismissJob, listJobs, queueMenuJob, retryJob, startBulkUpload, type JobRow } from "./actions";
 
 // Bulk upload: chọn nhiều file menu, gắn mỗi file với một quán (gợi ý theo tên file), bấm tải lên.
 // AI đọc phía sau trên máy chủ (đóng trang vẫn chạy); bảng bên dưới cập nhật trạng thái vài giây một lần.
@@ -26,6 +26,9 @@ export function BulkUpload({ restaurants, initialJobs }: { restaurants: R[]; ini
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false); // đang kéo file vào khung
   const [jobs, setJobs] = useState(initialJobs);
+  const [approving, setApproving] = useState(false);
+  const [confirmApprove, setConfirmApprove] = useState(false);
+  const [approveNote, setApproveNote] = useState<{ text: string; skipped: { fileName: string; reason: string }[]; error?: boolean } | null>(null);
   const byLabel = useMemo(() => new Map(restaurants.map((r) => [label(r).toLowerCase(), r])), [restaurants]);
   const seq = useRef(0);
 
@@ -90,6 +93,24 @@ export function BulkUpload({ restaurants, initialJobs }: { restaurants: R[]; ini
     const t = setInterval(refresh, 4000);
     return () => clearInterval(t);
   }, [active, refresh]);
+
+  // File duyệt nhanh được: quán chưa có món và không món nào thiếu giá (máy chủ kiểm tra lại khi bấm)
+  const clean = jobs.filter((j) => j.status === "READY" && j.check === "clean");
+
+  async function approveAll() {
+    setConfirmApprove(false);
+    setApproving(true);
+    setApproveNote(null);
+    const r = await approveJobs(clean.map((j) => j.id)).catch(() => ({ ok: false as const, error: "Could not reach the server. Check your connection and try again." }));
+    setApproving(false);
+    if (!r.ok) setApproveNote({ text: r.error, skipped: [], error: true });
+    else
+      setApproveNote({
+        text: `Added ${r.approved} ${r.approved === 1 ? "file" : "files"} (${r.dishes} ${r.dishes === 1 ? "dish" : "dishes"}) to their menus.`,
+        skipped: r.skipped,
+      });
+    refresh();
+  }
 
   const counts = {
     reading: jobs.filter((j) => ACTIVE.has(j.status)).length,
@@ -221,7 +242,54 @@ export function BulkUpload({ restaurants, initialJobs }: { restaurants: R[]; ini
           <p className="text-sm text-neutral-500" aria-live="polite">
             {counts.reading} reading · {counts.ready} ready to review · {counts.failed} failed
           </p>
+          {clean.length > 0 && (
+            <div className="flex items-center gap-2 sm:ml-auto">
+              {confirmApprove ? (
+                <>
+                  <span className="text-sm">
+                    Add {clean.length} {clean.length === 1 ? "file" : "files"} without reviewing?
+                  </span>
+                  <button type="button" onClick={approveAll} className="rounded-full bg-green-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-green-700">
+                    Yes, add
+                  </button>
+                  <button type="button" onClick={() => setConfirmApprove(false)} className="rounded-full border border-neutral-300 px-4 py-1.5 text-sm font-semibold hover:bg-neutral-50">
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmApprove(true)}
+                  disabled={approving}
+                  title="Adds files for restaurants with no menu yet, where every dish has a price"
+                  className="inline-flex items-center gap-2 rounded-full bg-green-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60"
+                >
+                  {approving && <Spinner className="h-3.5 w-3.5" />}
+                  {approving ? "Adding…" : `Approve ${clean.length} clean ${clean.length === 1 ? "file" : "files"}`}
+                </button>
+              )}
+            </div>
+          )}
         </div>
+        {clean.length > 0 && !approveNote && (
+          <p className="text-sm text-neutral-500">
+            Clean files are for restaurants with no menu yet, and every dish has a price. Others need a quick review.
+          </p>
+        )}
+        {approveNote && (
+          <div role={approveNote.error ? "alert" : "status"} className={cx("rounded-xl px-4 py-3 text-sm", approveNote.error ? "bg-red-50 text-red-700" : "bg-green-50 text-green-800")}>
+            <p>{approveNote.text}</p>
+            {approveNote.skipped.length > 0 && (
+              <ul className="mt-1 list-disc pl-5 text-amber-800">
+                {approveNote.skipped.map((s, i) => (
+                  <li key={i}>
+                    {s.fileName}: {s.reason}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         {jobs.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-neutral-300 bg-white p-6 text-center text-neutral-600">No uploads yet.</p>
         ) : (
@@ -234,6 +302,13 @@ export function BulkUpload({ restaurants, initialJobs }: { restaurants: R[]; ini
                     {j.fileName}
                   </p>
                   {j.status === "FAILED" && j.error && <p className="text-sm text-red-600">{j.error}</p>}
+                  {j.status === "READY" && j.check === "warnings" && (
+                    <p className="text-sm text-amber-700">
+                      ⚠ {j.warnings} {j.warnings === 1 ? "dish needs" : "dishes need"} a price
+                    </p>
+                  )}
+                  {j.status === "READY" && j.check === "has-menu" && <p className="text-sm text-neutral-500">Restaurant already has a menu: choose add or replace</p>}
+                  {j.status === "READY" && j.check === "clean" && <p className="text-sm text-green-700">✓ Every dish has a price</p>}
                 </div>
                 <StatusChip job={j} />
                 <div className="flex items-center gap-2">

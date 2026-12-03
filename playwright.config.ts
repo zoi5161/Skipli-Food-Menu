@@ -40,6 +40,7 @@ export default defineConfig({
     command: "npm run dev",
     url: "http://localhost:3300",
     reuseExistingServer: true,
+    env: { PLACES_SEARCH: "off" }, // gợi ý quán (OpenStreetMap) giả lập trong bài kiểm tra, không gọi mạng
     timeout: 120_000,
   },
 });

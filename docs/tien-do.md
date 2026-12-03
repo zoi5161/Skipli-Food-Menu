@@ -145,3 +145,8 @@
 - Màn hình duyệt món chia hai cột: file menu gốc (PDF hoặc ảnh) bên trái, danh sách món AI đọc bên phải, để so tên và giá mà không phải mở file riêng. Có cả với file từ Bulk upload; trên điện thoại bấm "Show original file" để xem.
 - Mời chủ quán tự sửa menu: ở Overview, nhân viên nhập email chủ quán và bấm "Invite owner". Chủ quán đăng nhập bằng email đó, chỉ thấy quán của mình (không thấy mã menu, Bulk upload, Import CSV), tự đổi giá, bật hết món; Skipli Now nhận giá mới qua mã menu. Nhân viên gỡ quyền được bất cứ lúc nào.
 - Nhật ký đổi giá ở tab History: mỗi lần đổi giá (sửa nhanh, sửa món, thay cả menu, khôi phục) ghi lại ai đổi, lúc nào, món / cỡ nào, giá cũ → giá mới; tìm theo tên món hoặc người đổi. Thêm bảng PriceChange trong database (Vercel tự tạo khi deploy).
+
+## Gợi ý quán khi gõ tên, duyệt nhanh ở Bulk upload (03-12-2026)
+
+- Ô "Add a restaurant" gợi ý quán thật khi gõ tên (từ 3 chữ), dùng dữ liệu OpenStreetMap: miễn phí, không cần key. Chọn một quán (chuột hoặc phím mũi tên) thì tự điền tên, thành phố, bang, và lưu kèm địa chỉ, mã bưu điện, số điện thoại, website (nếu bản đồ có), link Google Maps, múi giờ. Chỉ lấy quán ăn ở Mỹ. Quán không có trong gợi ý thì gõ tên như cũ.
+- Bulk upload có nút "Approve N clean files": thêm thẳng vào menu những file đã đọc xong mà quán chưa có món và không món nào thiếu giá. File có món thiếu giá ghi rõ "N dishes need a price"; quán đã có menu thì phải mở Review để chọn thêm vào hay thay cả menu. Máy chủ kiểm tra lại từng file khi bấm (hai file cùng một quán: chỉ thêm file đầu).

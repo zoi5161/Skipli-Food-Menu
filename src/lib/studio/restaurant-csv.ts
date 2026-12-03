@@ -94,6 +94,9 @@ const STATE_ZONE: Record<string, string> = {
   AK: "America/Anchorage",
   HI: "Pacific/Honolulu",
 };
+/** Múi giờ theo mã bang (TX → America/Chicago). Không biết thì undefined. */
+export const timeZoneForState = (state: string | null | undefined): string | undefined => STATE_ZONE[(state ?? "").trim().toUpperCase()];
+
 const ZONE_WORDS: [RegExp, string][] = [
   [/^(e|et|est|edt|eastern)\b/i, "America/New_York"],
   [/^(c|ct|cst|cdt|central)\b/i, "America/Chicago"],
