@@ -7,7 +7,7 @@ import { TagError, suggestTags } from "@/lib/ai/menu-tags";
 import { db } from "@/lib/db";
 import { DIETARY_TAGS, type DietaryTagValue } from "@/lib/menu/format";
 import { expireRestaurantCache } from "@/lib/menu/expire";
-import { requireRestaurant } from "@/lib/restaurant";
+import { isStaff, requireRestaurant } from "@/lib/restaurant";
 
 const TAG_RUNS_PER_DAY = 20;
 
@@ -15,7 +15,9 @@ export type TagRow = { itemId: string; name: string; category: string; tags: Die
 
 /** Gợi ý cho mọi món của quán; bỏ những nhãn món đã có. */
 export async function suggestMenuTags(): Promise<{ ok: true; rows: TagRow[]; dishes: number } | { ok: false; error: string }> {
-  const { restaurant } = await requireRestaurant();
+  const { restaurant, user } = await requireRestaurant();
+  // AI dùng chung hạn mức: chỉ nhân viên Skipli được gợi ý nhãn
+  if (!isStaff(user)) return { ok: false, error: "Only the Skipli team can use this." };
   const runs = await db.aiMenuRead.count({ where: { restaurantId: restaurant.id, engine: "tags", createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
   if (runs >= TAG_RUNS_PER_DAY) return { ok: false, error: `You can ask for tag suggestions up to ${TAG_RUNS_PER_DAY} times a day. Please try again tomorrow.` };
 

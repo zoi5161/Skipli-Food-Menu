@@ -163,3 +163,28 @@ test("không phải nhân viên: không vào được quán người khác và t
   }
   expect((await owner.request.get(`/restaurants/${staffRestaurant}/qr?format=svg`)).status()).toBe(404);
 });
+
+test("xuất CSV: đúng bộ lọc, có mã menu, nhập lại được; đăng nhập rồi thì /login vào thẳng danh sách", async ({ page, browser }) => {
+  await signIn(page, staffEmail());
+  const t = tag();
+  const id = await addRestaurant(page, `Export Bistro ${t}`, "Fresno");
+  await page.goto(`/restaurants?q=${encodeURIComponent(`Export Bistro ${t}`)}`);
+  const link = page.getByRole("link", { name: "Export CSV" });
+  await expect(link).toHaveAttribute("href", `/restaurants/export?q=Export+Bistro+${t}`);
+  const res = await page.request.get((await link.getAttribute("href"))!);
+  expect(res.headers()["content-type"]).toContain("text/csv");
+  const text = (await res.text()).replace(/^\uFEFF/, "");
+  const lines = text.trim().split("\r\n");
+  expect(lines[0]).toBe("name,address,city,state,zip,phone,menu_id,dishes,page,menu_link,menu_data,updated");
+  expect(lines).toHaveLength(2);
+  const [{ menuCode, slug }] = await query<{ menuCode: string; slug: string }>(`select "menuCode"::text, slug from "Restaurant" where id = $1`, [id]);
+  expect(lines[1]).toContain(`Export Bistro ${t},,Fresno,,,,${menuCode},0,off,`);
+  expect(lines[1]).toContain(`/@${slug}`);
+
+  await page.goto("/login");
+  await expect(page).toHaveURL(/\/restaurants$/);
+
+  const other = await (await browser.newContext()).newPage();
+  await signIn(other, uniqueEmail("not-staff"));
+  expect((await other.request.get("/restaurants/export")).status()).toBe(404);
+});

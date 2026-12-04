@@ -255,6 +255,33 @@ export async function setItemPrice(itemId: string, price: string): Promise<Actio
   }
 }
 
+/** Sửa nhanh giá một cỡ (màn hình sửa giá của chủ quán). Giá món = giá cỡ rẻ nhất, giống khi lưu trong hộp thoại món. */
+export async function setSizePrice(itemId: string, sizeName: string, price: string): Promise<ActionResult> {
+  try {
+    const { restaurant, user } = await requireRestaurant();
+    await assertOwned("menuItem", restaurant.id, [id.parse(itemId)]);
+    const name = z.string().trim().min(1).max(30).parse(sizeName);
+    const priceCents = priceOrThrow(z.string().max(20).parse(price));
+    if (priceCents === null) throw new Error("USER:Each size needs a price");
+    const item = await db.menuItem.findUniqueOrThrow({
+      where: { id: itemId },
+      select: { name: true, priceCents: true, variants: { orderBy: { position: "asc" }, select: { id: true, name: true, priceCents: true } } },
+    });
+    const size = item.variants.find((v) => v.name.trim().toLowerCase() === name.toLowerCase());
+    if (!size) throw new Error("USER:Something changed. Please reload the page.");
+    const after = item.variants.map((v) => (v.id === size.id ? { ...v, priceCents } : v));
+    await db.$transaction(async (tx) => {
+      await tx.itemVariant.update({ where: { id: size.id }, data: { priceCents } });
+      await tx.menuItem.update({ where: { id: itemId }, data: { priceCents: Math.min(...after.map((v) => v.priceCents)) } });
+      await logPriceChanges(tx, restaurant.id, [{ itemId, itemName: item.name, deltas: priceDiff({ ...item, variants: item.variants }, { ...item, variants: after }) }], "quick", user.email);
+    });
+    expireRestaurantCache(restaurant);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 /** Bật/tắt "Hết món" hoặc ẩn/hiện món, một chạm. */
 export async function setItemFlags(
   itemId: string,

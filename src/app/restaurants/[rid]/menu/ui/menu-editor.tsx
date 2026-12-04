@@ -23,6 +23,7 @@ export function MenuEditor({
   prices = [],
   readyJobs = [],
   review = null,
+  owner = false,
 }: {
   data: MenuData;
   tab: MenuTab;
@@ -30,6 +31,8 @@ export function MenuEditor({
   prices?: PriceRow[];
   readyJobs?: { id: string; fileName: string; dishes: number }[];
   review?: ReadyJob | null;
+  /** Chủ quán (không phải nhân viên Skipli): không có AI gợi ý nhãn; chỉ tải menu lên khi menu còn trống */
+  owner?: boolean;
 }) {
   const { rid } = useParams<{ rid: string }>();
   const router = useRouter();
@@ -52,8 +55,13 @@ export function MenuEditor({
           </div>
           {(tab === "items" || tab === "categories") && (
             <div className="flex flex-wrap gap-2">
-              {tab === "items" && items.length > 0 && <SuggestTagsButton />}
-              <ScanMenuButton current={current} variant={hasCategories ? "secondary" : "primary"} />
+              {owner && items.length > 0 && (
+                <Link href={restaurantPath(rid, "menu", { view: "quick" })} className="inline-flex items-center rounded-full border border-neutral-300 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-neutral-50">
+                  Quick prices
+                </Link>
+              )}
+              {!owner && tab === "items" && items.length > 0 && <SuggestTagsButton />}
+              {(!owner || items.length === 0) && <ScanMenuButton current={current} variant={hasCategories ? "secondary" : "primary"} />}
               <Button
                 onClick={() => setAdding(true)}
                 className="px-4 py-2.5 sm:px-5"

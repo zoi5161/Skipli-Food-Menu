@@ -8,25 +8,36 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isStaff, restaurantScope } from "@/lib/restaurant";
 import { restaurantPath } from "@/lib/restaurant-path";
+import { isStaffEmail } from "@/lib/staff";
+import { listWhere, readListParams } from "@/lib/studio/list";
 import { AddRestaurantForm } from "./add-restaurant-form";
 
 export const metadata: Metadata = { title: "Restaurants · Skipli Menu" };
 
 const PAGE_SIZE = 200;
+// Nhãn "Owner changed N prices": đổi giá do chủ quán (không phải nhân viên) trong bấy nhiêu ngày gần đây
+const OWNER_CHANGE_DAYS = 7;
+
+/** Số lần chủ quán tự đổi giá gần đây, theo quán (để nhân viên biết mà kiểm tra). */
+async function ownerPriceChanges(restaurantIds: string[]): Promise<Map<string, number>> {
+  if (restaurantIds.length === 0) return new Map();
+  const rows = await db.priceChange.groupBy({
+    by: ["restaurantId", "byEmail"],
+    where: { restaurantId: { in: restaurantIds }, createdAt: { gte: new Date(Date.now() - OWNER_CHANGE_DAYS * 86_400_000) } },
+    _count: { _all: true },
+  });
+  const out = new Map<string, number>();
+  for (const r of rows) if (r.byEmail && !isStaffEmail(r.byEmail)) out.set(r.restaurantId, (out.get(r.restaurantId) ?? 0) + r._count._all);
+  return out;
+}
 
 // Danh sách nhà hàng trong Studio: tìm theo tên/thành phố, xem quán nào đã có menu, chép mã menu cho Skipli Now.
 async function RestaurantList({ searchParams }: { searchParams: PageProps<"/restaurants">["searchParams"] }) {
   const [user, sp] = await Promise.all([requireUser(), searchParams]);
   const staff = isStaff(user);
-  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
-  const filter = sp.filter === "no-menu" || sp.filter === "live" || sp.filter === "review" ? sp.filter : "all";
-
+  const { q, filter } = readListParams(sp);
   const scope = restaurantScope(user);
-  const where = {
-    ...scope,
-    ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" as const } }, { city: { contains: q, mode: "insensitive" as const } }] } : {}),
-    ...(filter === "no-menu" ? { items: { none: {} } } : filter === "live" ? { isPublished: true } : filter === "review" ? { menuJobs: { some: { status: "READY" as const } } } : {}),
-  };
+  const where = listWhere(scope, q, filter);
   const [restaurants, total, all, toReview, noMenu, live] = await Promise.all([
     db.restaurant.findMany({
       where,
@@ -40,6 +51,7 @@ async function RestaurantList({ searchParams }: { searchParams: PageProps<"/rest
     db.restaurant.count({ where: { ...scope, items: { none: {} } } }),
     db.restaurant.count({ where: { ...scope, isPublished: true } }),
   ]);
+  const ownerChanges = staff ? await ownerPriceChanges(restaurants.map((r) => r.id)) : new Map<string, number>();
   // Chủ một quán (không phải nhân viên): vào thẳng quán của mình
   if (!staff && all === 1 && !q && filter === "all") redirect(restaurantPath(restaurants[0].id));
   if (!staff && all === 0) redirect("/onboarding");
@@ -73,20 +85,28 @@ async function RestaurantList({ searchParams }: { searchParams: PageProps<"/rest
             <Link href="/restaurants/import" className="rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-neutral-50">
               Import CSV
             </Link>
+            <a
+              href={`/restaurants/export${href(filter).replace("/restaurants", "")}`}
+              download
+              title="Download these restaurants with their menu IDs, for Skipli Now"
+              className="rounded-full border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-neutral-50"
+            >
+              Export CSV
+            </a>
           </div>
         )}
       </div>
 
-      <nav aria-label="Filter" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <nav aria-label="Filter" className="grid grid-cols-4 gap-2 sm:gap-3">
         {tabs.map((t) => (
           <Link
             key={t.key}
             href={href(t.key)}
             aria-current={t.key === filter ? "page" : undefined}
-            className={`rounded-2xl border bg-white px-4 py-3 transition hover:border-brand/50 hover:shadow-sm ${t.key === filter ? "border-brand ring-2 ring-brand/15" : "border-neutral-200"}`}
+            className={`rounded-xl border bg-white px-2.5 py-2 transition hover:border-brand/50 hover:shadow-sm sm:rounded-2xl sm:px-4 sm:py-3 ${t.key === filter ? "border-brand ring-2 ring-brand/15" : "border-neutral-200"}`}
           >
-            <span className={`block text-2xl font-semibold tabular-nums ${t.tone}`}>{t.count}</span>
-            <span className="text-sm text-neutral-600">{t.label}</span>
+            <span className={`block text-xl font-semibold tabular-nums sm:text-2xl ${t.tone}`}>{t.count}</span>
+            <span className="block text-xs leading-tight text-neutral-600 sm:text-sm">{t.label}</span>
           </Link>
         ))}
       </nav>
@@ -137,6 +157,15 @@ async function RestaurantList({ searchParams }: { searchParams: PageProps<"/rest
                       {r.isPublished ? "Live" : "Off"}
                     </span>
                     {r._count.menuJobs > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Upload ready to review</span>}
+                    {ownerChanges.has(r.id) && (
+                      <Link
+                        href={restaurantPath(r.id, "menu", { tab: "history" })}
+                        title={`Changed by the owner in the last ${OWNER_CHANGE_DAYS} days`}
+                        className="rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700 hover:bg-violet-100"
+                      >
+                        Owner changed {ownerChanges.get(r.id)} {ownerChanges.get(r.id) === 1 ? "price" : "prices"}
+                      </Link>
+                    )}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

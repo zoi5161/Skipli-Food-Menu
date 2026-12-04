@@ -3,9 +3,10 @@ import { Suspense } from "react";
 import { PageLoading } from "@/components/page-loading";
 import { db } from "@/lib/db";
 import { loadMenu } from "@/lib/menu/load";
-import { requireRestaurant } from "@/lib/restaurant";
+import { isStaff, requireRestaurant } from "@/lib/restaurant";
 import { MENU_TABS, type MenuTab } from "./tabs";
 import { MenuEditor } from "./ui/menu-editor";
+import { QuickPrices } from "./ui/quick-prices";
 import type { ReadResult } from "./ui/scan-menu";
 
 const PRICE_LOG_ROWS = 200;
@@ -13,9 +14,15 @@ const PRICE_LOG_ROWS = 200;
 export const metadata: Metadata = { title: "Menu · Skipli Menu" };
 
 async function MenuContent({ searchParams }: { searchParams: PageProps<"/restaurants/[rid]/menu">["searchParams"] }) {
-  const [{ restaurant }, params] = await Promise.all([requireRestaurant(), searchParams]);
+  const [{ restaurant, user }, params] = await Promise.all([requireRestaurant(), searchParams]);
+  const owner = !isStaff(user);
   const tab = (MENU_TABS as readonly string[]).includes(String(params.tab)) ? (params.tab as MenuTab) : "items";
   const reviewId = typeof params.review === "string" ? params.review : null;
+  // Màn hình sửa giá gọn (?view=quick): mục Menu của chủ quán mở thẳng vào đây
+  if (params.view === "quick") {
+    const data = await loadMenu(restaurant);
+    if (data.items.length > 0) return <QuickPrices data={data} />;
+  }
   const [data, snapshots, priceRows, readyJobs] = await Promise.all([
     loadMenu(restaurant),
     tab === "history"
@@ -42,7 +49,7 @@ async function MenuContent({ searchParams }: { searchParams: PageProps<"/restaur
   const ready = readyJobs.map((j) => ({ id: j.id, fileName: j.fileName, dishes: j.dishes }));
   const open = readyJobs.find((j) => j.id === reviewId);
   const review = open ? { id: open.id, fileName: open.fileName, mime: open.mime, result: open.result as unknown as ReadResult } : null;
-  return <MenuEditor data={data} tab={tab} history={history} prices={prices} readyJobs={ready} review={review} />;
+  return <MenuEditor data={data} tab={tab} history={history} prices={prices} readyJobs={ready} review={review} owner={owner} />;
 }
 
 export default function MenuPage(props: PageProps<"/restaurants/[rid]/menu">) {

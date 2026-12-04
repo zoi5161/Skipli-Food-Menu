@@ -124,8 +124,12 @@ async function Overview() {
 
       <QrCard restaurantId={restaurant.id} slug={restaurant.slug} publicUrl={publicPath} />
 
-      <Link href={restaurantPath(restaurant.id, "menu")} className="inline-flex rounded-full bg-brand px-5 py-2.5 font-semibold text-white hover:bg-brand-dark">
-        {items === 0 ? "Upload menu" : "Edit menu"}
+      {/* Chủ quán có menu rồi: mở màn hình sửa giá gọn */}
+      <Link
+        href={restaurantPath(restaurant.id, "menu", !staff && items > 0 ? { view: "quick" } : undefined)}
+        className="inline-flex rounded-full bg-brand px-5 py-2.5 font-semibold text-white hover:bg-brand-dark"
+      >
+        {items === 0 ? "Upload menu" : staff ? "Edit menu" : "Edit prices"}
       </Link>
     </div>
   );

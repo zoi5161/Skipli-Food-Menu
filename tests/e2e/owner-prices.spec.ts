@@ -96,14 +96,34 @@ test("mời chủ quán: chủ quán chỉ thấy quán mình, sửa giá đư�
   await expect(o.getByRole("heading", { name: "Menu ID for Skipli Now" })).toHaveCount(0);
   await expect(o.getByRole("region", { name: "Restaurant owner" })).toHaveCount(0);
   await expect(o.getByRole("link", { name: "Bulk upload" })).toHaveCount(0);
-  await o.goto(`/restaurants/${rid}/menu`);
+  await expect(o.getByRole("link", { name: "← All restaurants" })).toHaveCount(0); // chỉ có một quán
+  // Đã đăng nhập mà mở trang đăng nhập: vào thẳng quán
+  await o.goto("/login");
+  await expect(o).toHaveURL(new RegExp(`/restaurants/${rid}$`));
+
+  // Bấm Menu: màn hình sửa giá gọn
+  await o.getByRole("link", { name: "Menu", exact: true }).first().click();
+  await expect(o).toHaveURL(/\/menu\?view=quick$/);
+  await expect(o.getByRole("heading", { name: "Prices" })).toBeVisible();
   const price = o.getByLabel("Price of Latte");
   await price.fill("5.25");
   await price.press("Enter");
   await expectToast(o, "Latte: price saved");
+  await o.getByRole("switch", { name: "Sold out: Latte" }).click();
+  await expectToast(o, "Latte: sold out");
 
-  // Nhân viên thấy chủ quán đã đổi giá
-  await page.goto(`/restaurants/${rid}/menu?tab=history`);
+  // Trình sửa đầy đủ: không có AI gợi ý nhãn, không tải menu mới (menu đã có); máy chủ cũng chặn
+  await o.getByRole("link", { name: "Full menu editor" }).click();
+  await expect(o.getByRole("button", { name: "Add an item", exact: true })).toBeVisible();
+  await expect(o.getByRole("button", { name: /Upload/ })).toHaveCount(0);
+  await expect(o.getByRole("button", { name: /tags/i })).toHaveCount(0);
+  const read = await o.request.post(`/restaurants/${rid}/menu/read`, { multipart: { photo: { name: "m.png", mimeType: "image/png", buffer: Buffer.from("x") } } });
+  expect(read.status()).toBe(403);
+
+  // Nhân viên thấy chủ quán đã đổi giá: nhãn trong danh sách quán, và trong History
+  await page.goto(`/restaurants?q=${encodeURIComponent(name)}`);
+  await page.getByRole("link", { name: "Owner changed 1 price" }).click();
+  await expect(page).toHaveURL(/tab=history/);
   await expect(page.getByRole("list", { name: "Price changes" }).getByRole("listitem").first()).toContainText(owner);
 
   // Gỡ quyền: chủ quán không vào được quán nữa
@@ -138,4 +158,34 @@ test("duyệt món: file gốc hiện cạnh danh sách (máy tính), bấm đ�
   }
   await expect(img).toBeVisible();
   await expect(review.getByLabel("Dish name")).toHaveValue("Latte");
+});
+
+test("chủ quán sửa giá từng cỡ ở màn hình sửa giá gọn", async ({ page, browser }) => {
+  await signIn(page, staffEmail());
+  const rid = await restaurantWithDish(page, `Size Shop ${tag()}`);
+  await page.getByRole("button", { name: /Edit Latte/ }).click();
+  const d = page.getByRole("dialog");
+  await d.getByRole("switch", { name: "Has sizes" }).click();
+  await d.getByLabel("Size 1 name").fill("Small");
+  await d.getByLabel("Size 1 price").fill("4.50");
+  await d.getByLabel("Size 2 name").fill("Large");
+  await d.getByLabel("Size 2 price").fill("5.50");
+  await d.getByRole("button", { name: "Save" }).click();
+  await expect(d).toBeHidden();
+  // Nhân viên cũng mở được màn hình gọn (?view=quick)
+  await page.goto(`/restaurants/${rid}/menu?view=quick`);
+  const large = page.getByLabel("Price of Latte Large");
+  await expect(large).toHaveValue("5.50");
+  await large.fill("6");
+  await large.press("Enter");
+  await expectToast(page, "Latte Large: price saved");
+  const rows = await query<{ name: string; priceCents: number }>(`select v.name, v."priceCents" from "ItemVariant" v join "MenuItem" i on i.id = v."itemId" where i."restaurantId" = $1 order by v.position`, [rid]);
+  expect(rows).toEqual([{ name: "Small", priceCents: 450 }, { name: "Large", priceCents: 600 }]);
+  const [log] = await query<{ sizeName: string; oldCents: number; newCents: number; source: string }>(`select "sizeName", "oldCents", "newCents", source from "PriceChange" where "restaurantId" = $1 and source = 'quick'`, [rid]);
+  expect(log).toEqual({ sizeName: "Large", oldCents: 550, newCents: 600, source: "quick" });
+  // Giá sai: báo lỗi, giữ giá cũ
+  await page.getByLabel("Price of Latte Small").fill("abc");
+  await page.getByLabel("Price of Latte Small").press("Enter");
+  await expect(page.getByLabel("Price of Latte Small")).toHaveValue("4.50");
+  void browser;
 });

@@ -19,12 +19,16 @@ const TABS: { tab: RestaurantTab; label: string }[] = [
 ];
 
 /** Các mục của một quán trong Studio: Overview · Menu · Stats · Settings. */
-export function DashboardNav({ variant }: { variant: "sidebar" | "tabs" }) {
+export function DashboardNav({ variant, quickMenu = false }: { variant: "sidebar" | "tabs"; quickMenu?: boolean }) {
   const pathname = usePathname();
   const { rid } = useParams<{ rid: string }>();
-  const LINKS = TABS.map((t) => ({ ...t, href: restaurantPath(rid, t.tab) }));
+  // Chủ quán: mục Menu mở màn hình sửa giá gọn (?view=quick)
+  const LINKS = TABS.map((t) => ({ ...t, href: restaurantPath(rid, t.tab, t.tab === "menu" && quickMenu ? { view: "quick" } : undefined) }));
   const home = restaurantPath(rid);
-  const isActive = (href: string) => (href === home ? pathname === href : pathname.startsWith(href));
+  const isActive = (href: string) => {
+    const path = href.split("?")[0];
+    return path === home ? pathname === path : pathname.startsWith(path);
+  };
 
   if (variant === "tabs") {
     return (

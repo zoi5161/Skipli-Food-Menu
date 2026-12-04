@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkJob, jobPriceWarnings } from "@/lib/menu/job-check";
 import { stateCode, toPlace } from "@/lib/places/osm";
+import { csvCell, csvRow, listWhere, readListParams } from "@/lib/studio/list";
 
 describe("gợi ý quán (OpenStreetMap)", () => {
   const feature = (p: Record<string, unknown>) => ({ type: "Feature", geometry: { type: "Point", coordinates: [-74.002, 40.73] }, properties: p });
@@ -58,5 +59,21 @@ describe("Approve all ở Bulk upload", () => {
     expect(checkJob(2, 0)).toBe("warnings");
     expect(checkJob(0, 5)).toBe("has-menu");
     expect(checkJob(2, 5)).toBe("has-menu");
+  });
+});
+
+describe("xuất CSV danh sách quán", () => {
+  it("bọc ô có dấu phẩy / ngoặc kép, chặn công thức Excel nhưng giữ số điện thoại", () => {
+    expect(csvRow(["Joe's Pizza", "7 Carmine St, Unit 2", 'The "Best"', null, 3])).toBe(`Joe's Pizza,"7 Carmine St, Unit 2","The ""Best""",,3`);
+    expect(csvCell("=HYPERLINK(1)")).toBe("'=HYPERLINK(1)");
+    expect(csvCell("@cmd")).toBe("'@cmd");
+    expect(csvCell("+1 212-366-1182")).toBe("+1 212-366-1182");
+    expect(csvCell("-5")).toBe("-5");
+  });
+
+  it("đọc bộ lọc và ô tìm kiếm", () => {
+    expect(readListParams({ q: "  pho ", filter: "live" })).toEqual({ q: "pho", filter: "live" });
+    expect(readListParams({ filter: "bad", q: ["a"] })).toEqual({ q: "", filter: "all" });
+    expect(listWhere({ ownerId: "u1" }, "", "no-menu")).toEqual({ ownerId: "u1", items: { none: {} } });
   });
 });

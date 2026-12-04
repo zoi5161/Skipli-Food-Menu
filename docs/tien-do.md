@@ -150,3 +150,9 @@
 
 - Ô "Add a restaurant" gợi ý quán thật khi gõ tên (từ 3 chữ), dùng dữ liệu OpenStreetMap: miễn phí, không cần key. Chọn một quán (chuột hoặc phím mũi tên) thì tự điền tên, thành phố, bang, và lưu kèm địa chỉ, mã bưu điện, số điện thoại, website (nếu bản đồ có), link Google Maps, múi giờ. Chỉ lấy quán ăn ở Mỹ. Quán không có trong gợi ý thì gõ tên như cũ.
 - Bulk upload có nút "Approve N clean files": thêm thẳng vào menu những file đã đọc xong mà quán chưa có món và không món nào thiếu giá. File có món thiếu giá ghi rõ "N dishes need a price"; quán đã có menu thì phải mở Review để chọn thêm vào hay thay cả menu. Máy chủ kiểm tra lại từng file khi bấm (hai file cùng một quán: chỉ thêm file đầu).
+
+## Màn hình sửa giá cho chủ quán, báo đổi giá, xuất CSV (04-12-2026)
+
+- Chủ quán bấm Menu là vào màn hình **Prices** gọn: chỉ tên món, ô giá (sửa được từng cỡ) và công tắc hết món, chữ to dễ bấm trên điện thoại; muốn sửa đầy đủ thì bấm "Full menu editor". Chủ quán không còn thấy nút AI gợi ý nhãn, và chỉ tải menu bằng AI khi menu còn trống (máy chủ cũng chặn), để không tốn lượt AI dùng chung hay lỡ thay cả menu.
+- Danh sách quán của nhân viên có nhãn tím **"Owner changed N prices"** khi chủ quán tự đổi giá trong 7 ngày qua, bấm vào là tới nhật ký đổi giá. Nút **Export CSV** tải danh sách quán (đúng bộ lọc đang xem) kèm mã menu, link trang menu và link dữ liệu cho Skipli Now; file nhập lại được ở Import CSV.
+- Sửa lỗi nhỏ: người đã đăng nhập mở trang Sign in thì vào thẳng Studio; chủ quán chỉ có một quán không còn thấy link "All restaurants". Trên điện thoại, ô thêm quán gọn còn 2 hàng và 4 ô số liệu nằm một hàng.

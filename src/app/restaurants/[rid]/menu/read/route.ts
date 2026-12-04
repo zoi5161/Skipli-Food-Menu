@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { MenuFileMissingError, deleteMenuFile, isMenuFileMime, isMenuFileOf, readMenuFile } from "@/lib/menu-files";
 import { readMenuForRestaurant } from "@/lib/menu/read-file";
-import { findRestaurantFor } from "@/lib/restaurant";
+import { db } from "@/lib/db";
+import { findRestaurantFor, isStaff } from "@/lib/restaurant";
 
 // POST /restaurants/<id>/menu/read: AI đọc menu giấy, trả danh mục và món để XEM LẠI trước khi lưu (không lưu gì ở đây).
 //  - Ảnh (đã thu nhỏ trên trình duyệt): multipart, trường "photo".
@@ -19,6 +20,9 @@ export async function POST(req: Request, { params }: RouteContext<"/restaurants/
   if (!user) return NextResponse.json({ error: "Sign in again to scan a menu" }, { status: 401 });
   const restaurant = await findRestaurantFor(user, (await params).rid);
   if (!restaurant) return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+  // Chủ quán chỉ dùng AI đọc menu khi menu còn trống (tạo menu lần đầu); thay menu đã có thì nhờ nhân viên Skipli
+  if (!isStaff(user) && (await db.menuItem.count({ where: { restaurantId: restaurant.id } })) > 0)
+    return NextResponse.json({ error: "Your menu is already set up. Ask the Skipli team to upload a new one." }, { status: 403 });
 
   let file: { bytes: Uint8Array | ArrayBuffer; mime: string };
   let uploadedKey: string | null = null;

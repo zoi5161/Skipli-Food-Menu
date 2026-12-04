@@ -99,8 +99,9 @@ export function AddRestaurantForm() {
   return (
     <form action={action} className="rounded-2xl border border-neutral-200 bg-white p-4" aria-label="Add a restaurant">
       <p className="text-sm font-semibold">Add a restaurant</p>
-      <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-        <div className="relative sm:flex-[2]">
+      {/* Điện thoại: tên quán một hàng, thành phố · bang · nút Add một hàng */}
+      <div className="mt-2 grid grid-cols-[minmax(0,1fr)_4.5rem_auto] gap-2 sm:flex sm:flex-row">
+        <div className="relative col-span-3 sm:flex-[2]">
           <label className="sr-only" htmlFor="new-name">
             Restaurant name
           </label>
@@ -166,11 +167,11 @@ export function AddRestaurantForm() {
         <label className="sr-only" htmlFor="new-city">
           City
         </label>
-        <input id="new-city" name="city" value={city} onChange={(e) => setCity(e.target.value)} maxLength={60} placeholder="City (optional)" className={`${inputClass} sm:flex-1`} />
+        <input id="new-city" name="city" value={city} onChange={(e) => setCity(e.target.value)} maxLength={60} placeholder="City (optional)" className={`${inputClass} min-w-0 sm:flex-1`} />
         <label className="sr-only" htmlFor="new-state">
           State
         </label>
-        <input id="new-state" name="region" value={region} onChange={(e) => setRegion(e.target.value)} maxLength={40} placeholder="State" className={`${inputClass} sm:w-24`} />
+        <input id="new-state" name="region" value={region} onChange={(e) => setRegion(e.target.value)} maxLength={40} placeholder="State" className={`${inputClass} min-w-0 sm:w-24`} />
         {Object.entries(hidden).map(([k, v]) => (v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
         <button type="submit" disabled={pending} className="rounded-full bg-brand px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-white hover:bg-brand-dark disabled:opacity-60">
           {pending ? "Adding…" : "Add"}
